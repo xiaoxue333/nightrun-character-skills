@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest>
+  <ID>test_mod</ID>
+  <Name>Test Mod</Name>
+  <Author>YourName</Author>
+  <ModVersion>1.0</ModVersion>
+  <Description>A hello-world mod to verify the modding toolchain works.</Description>
+  <GameVersions>
+    <Version>1.0.0</Version>
+  </GameVersions>
+  <Prerequisites />
+  <Assemblies>
+    <Assembly>TestMod.dll</Assembly>
+  </Assemblies>
+  <Capabilities />
+</Manifest>

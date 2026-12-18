@@ -1,0 +1,11 @@
+"workshopitem"
+{
+	"appid"		"4348910"
+	"publishedfileid"		"3854888118"
+	"contentfolder"		"C:\Users\22659\Desktop\深空当铺_MOD开发\pig-keeper-mod\upload\pig_keeper_mod"
+	"previewfile"		"C:\Users\22659\Desktop\深空当铺_MOD开发\pig-keeper-mod\upload\preview.jpg"
+	"visibility"		"0"
+	"title"		"养猪人"
+	"description"		"中性特性「养猪人」：消耗 0 特性点，+1 特性栏位，开局获得一台群u发电机。装入电流转换器后，过夜把食物转换成电力，抵扣电费甚至卖电赚钱；偶尔还能摸到松露。"
+	"changenote"		"重要修复：过夜时全船供电功能误用了不可靠的 GameMaster.shipManager 引用，抛空引用导致过夜结算中断、无法保存、卡在同一天。已改用与原版一致的遍历方式并加防护，过夜/保存恢复正常。"
+}

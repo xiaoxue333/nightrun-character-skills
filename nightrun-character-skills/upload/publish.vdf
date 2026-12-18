@@ -1,0 +1,19 @@
+"workshopitem"
+{
+	"appid"		"4348910"
+	"publishedfileid"		"3856645461"
+	"contentfolder"		"C:\steamcmd\nrcs_upload\nightrun_character_skills"
+	"previewfile"		"C:\steamcmd\nrcs_upload\preview.jpg"
+	"visibility"		"0"
+	"title"		"长夜：元气拓展"
+	"description"		"《深空当铺：长夜》角色主动技能扩展，已接入骑士、游侠、法师、刺客四个角色，每个角色三选一主动技能，并支持局内立绘待机动画、角色切换、技能选择保存与玩家外观替换。骑士：火力全开 / 全力攻击 / 混沌打击；游侠：翻滚 / 居合斩 / 地堂刀；法师：奥术闪电；刺客：暗影之刃。其余技能和人物暂未实装。异常状态按回合与行动点时钟推进。
+
+[hr][/hr]
+[b]刺客 · 暗影之刃[/b]
+[img]https://gcore.jsdelivr.net/gh/xiaoxue333/nightrun-arts@main/demo_assassin.gif[/img]
+
+[hr][/hr]
+[b]法师 · 奥术闪电[/b]
+[img]https://gcore.jsdelivr.net/gh/xiaoxue333/nightrun-arts@main/demo_mage.gif[/img]"
+	"changenote"		"description: add skill demo gifs"
+}

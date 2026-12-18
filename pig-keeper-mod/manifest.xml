@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest>
+  <ID>pig_keeper_mod</ID>
+  <Name>养猪人</Name>
+  <Author>xiaoxue33</Author>
+  <ModVersion>1.0.0</ModVersion>
+  <Description>中性特性「养猪人」：消耗 0 特性点，+1 特性栏位，开局获得一台群u发电机。装入电流转换器后，过夜把食物转换成电力，抵扣电费甚至卖电赚钱；偶尔还能摸到松露。</Description>
+  <GameVersions>
+    <Version>0.46D</Version>
+  </GameVersions>
+  <Prerequisites />
+  <Assemblies>
+    <Assembly>PigKeeperMod.dll</Assembly>
+  </Assemblies>
+  <Capabilities>
+  </Capabilities>
+</Manifest>
