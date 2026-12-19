@@ -290,28 +290,26 @@ namespace NightRunCharacterSkills
         }
     }
 
-    // 挂在 RecApply（BattleView.Do 在 RecApply 之后才 StartPlayback）：
-    // AP 时钟在动作事件入队后、播放开始前推进，毒伤等即时伤害能同帧进入播放队列。
-    [HarmonyPatch("NightRun.BattleView", "RecApply")]
+    // AP 时钟沿用既有约定：挂 BattleView.Do Postfix，由 Do 前后的玩家 AP 差值推进。
+    // 即时伤害事件由 RogueSkills.RequestPlaybackFlush 在播放结束后反射调 StartPlayback 排空。
+    [HarmonyPatch("NightRun.BattleView", "Do")]
     internal static class BattleActionCostPatch
     {
         private static int _ap;
 
-        private static void Prefix()
+        private static void Prefix(Battle ____b)
         {
-            Battle battle = SkillRuntime.CurrentBattle;
-            _ap = battle != null && battle.Player != null ? battle.Player.AP : -1;
+            _ap = ____b != null && ____b.Player != null ? ____b.Player.AP : -1;
         }
 
-        private static void Postfix()
+        private static void Postfix(Battle ____b)
         {
             int before = _ap;
             _ap = -1;
-            Battle battle = SkillRuntime.CurrentBattle;
-            if (before < 0 || battle == null || battle.Player == null)
+            if (before < 0 || ____b == null || ____b.Player == null)
                 return;
 
-            int after = battle.Player.AP;
+            int after = ____b.Player.AP;
             if (after < before)
             {
                 // 玩家做了别的动作（移动/攻击等）：取消落雷的预览状态与毒气炸弹的选向。

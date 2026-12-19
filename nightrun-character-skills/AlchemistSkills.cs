@@ -331,35 +331,6 @@ namespace NightRunCharacterSkills
             return dealt;
         }
 
-        private static MethodInfo _hurtMethod;
-
-        // 即时伤害：直接走原版 Battle.Hurt（不进护甲减免，按固定 3/4/5 扣血，死亡与飘字走原生事件）。
-        private static void DealDamage(Battle battle, Unit unit, int amount)
-        {
-            if (battle == null || unit == null || amount <= 0 || BurnEffects.Incapacitated(unit))
-                return;
-            try
-            {
-                if (_hurtMethod == null)
-                    _hurtMethod = typeof(Battle).GetMethod("Hurt", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (_hurtMethod != null)
-                {
-                    object[] args =
-                    {
-                        unit, amount, WeaponClass.Blade, false, 0, false, -1, false, true, default(ArmorStrike)
-                    };
-                    _hurtMethod.Invoke(battle, args);
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                ModEntry.Log("毒伤即时结算失败：" + ex.Message);
-            }
-            // 兜底：退回回合末流血通道，至少伤害不丢。
-            BurnEffects.AddPending(unit.Id, amount);
-        }
-
         private static bool TickInCircle(Battle battle, Unit unit, ref PoisonStatus st)
         {
             if (st == null)
@@ -374,7 +345,8 @@ namespace NightRunCharacterSkills
 
             int tier = Mathf.Clamp(st.Tier, 1, MaxTier);
             int dmg = TierDamage[tier];
-            DealDamage(battle, unit, dmg);
+            // 沿用既有即时伤害经验：RogueSkills.DirectHit（原生 Battle.Hurt，失败回退回合末通道）。
+            RogueSkills.DirectHit(battle, unit, dmg);
             ModEntry.Log("毒圈跳伤：单位 " + unit.Id + "，第 " + tier + " 层，"
                 + dmg + " 点（先掉血再升级）。");
 
@@ -399,7 +371,7 @@ namespace NightRunCharacterSkills
             {
                 int tier = Mathf.Clamp(st.Tier, 1, MaxTier);
                 int dmg = TierDamage[tier];
-                DealDamage(battle, unit, dmg);
+                RogueSkills.DirectHit(battle, unit, dmg);
                 dealt = true;
                 st.ApLeft -= 1;
                 ModEntry.Log("中毒跳伤（圈外）：单位 " + unit.Id + "，第 " + tier + " 层，"
