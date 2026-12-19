@@ -139,6 +139,9 @@ namespace NightRunCharacterSkills
             Pos aim = new Pos(player.Pos.X + dx * 2, player.Pos.Y + dy * 2);
             player.Facing = DirUtil.Toward(player.Pos, aim, player.Facing);
 
+            // 确定方向即播放技能前摇音效；落地碎裂音效在毒瓶落点前 0.05 秒触发。
+            PlayWindupSound();
+
             if (skill != null)
             {
                 SkillRuntime.Spend(battle, skill.CostAp);
@@ -241,6 +244,18 @@ namespace NightRunCharacterSkills
                     Landed = true
                 });
                 ModEntry.Log("毒气炸弹落地：毒圈中心 " + bottle.Landing + "，持续 " + CircleDurationAp + " AP。");
+            }
+        }
+
+        private static void PlayWindupSound()
+        {
+            try
+            {
+                ModHelper.PlaySound(ModEntry.ModId, "fx_alch_windup");
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("播放毒气炸弹前摇音效失败：" + ex.Message);
             }
         }
 
