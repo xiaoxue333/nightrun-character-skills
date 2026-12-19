@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
-using NightRun;
 using NightRun.Rules;
 using UnityEngine;
 
@@ -34,6 +34,7 @@ namespace NightRunCharacterSkills
         private static Color32[] _basePixels;
         private static int _baseWidth;
         private static int _baseHeight;
+        private static MethodInfo _placeOnGround;
 
         // ---------- 技能施放 ----------
 
@@ -57,7 +58,7 @@ namespace NightRunCharacterSkills
                 return false;
             }
 
-            bool placed = GameBridge.PlaceOnGround(bottle);
+            bool placed = PlaceOnGround(bottle);
             if (!placed)
             {
                 ModEntry.Log("蜜汁饮剂：地面放不下，未消耗储存次数。");
@@ -112,6 +113,33 @@ namespace NightRunCharacterSkills
             item.ModifyTag(TraitTag, state => state.Enable().SetString(string.Join(",", traits)));
             item.Validate();
             return item;
+        }
+
+        // NightRun.GameBridge 在运行时是 internal 类型，必须反射调用，不能直接引用。
+        private static bool PlaceOnGround(GameItem item)
+        {
+            try
+            {
+                if (_placeOnGround == null)
+                {
+                    Type bridge = Type.GetType("NightRun.GameBridge, NightRun") ?? AccessTools.TypeByName("NightRun.GameBridge");
+                    if (bridge != null)
+                        _placeOnGround = bridge.GetMethod("PlaceOnGround", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                }
+                if (_placeOnGround == null)
+                {
+                    ModEntry.Log("蜜汁饮剂：找不到 GameBridge.PlaceOnGround。");
+                    return false;
+                }
+                object result = _placeOnGround.Invoke(null, new object[] { item });
+                return result is bool placed && placed;
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                ModEntry.Log("蜜汁饮剂：放置地面失败：" + inner.Message);
+                return false;
+            }
         }
 
         private static void ZeroValue(GameItem item)
@@ -306,7 +334,8 @@ namespace NightRunCharacterSkills
                         fx.Juice += baseJuice;
                         break;
                     case 2:
-                        fx.Heal = Math.Max(fx.Heal, FoodTraits.ProteinHeal(Provisions.Kcal(item), cfg));
+                        // Provisions 是 internal 类型，不直接调用；本物品固定 100 千卡。
+                        fx.Heal = Math.Max(fx.Heal, FoodTraits.ProteinHeal(Kcal, cfg));
                         break;
                     case 3:
                         fx.Warm = true;
