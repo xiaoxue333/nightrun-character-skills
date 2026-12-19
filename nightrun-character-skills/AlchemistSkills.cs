@@ -47,6 +47,7 @@ namespace NightRunCharacterSkills
             public Pos Landing;
             public float StartTime;
             public float Duration;
+            public bool SoundPlayed;
         }
 
         private sealed class PoisonStatus
@@ -222,7 +223,14 @@ namespace NightRunCharacterSkills
             for (int i = Bottles.Count - 1; i >= 0; i--)
             {
                 Bottle bottle = Bottles[i];
-                if (now - bottle.StartTime < bottle.Duration)
+                float elapsed = now - bottle.StartTime;
+                // 音效略早于落地 0.05 秒触发，抵消播放延迟。
+                if (!bottle.SoundPlayed && elapsed >= bottle.Duration - 0.05f)
+                {
+                    bottle.SoundPlayed = true;
+                    PlayShatterSound();
+                }
+                if (elapsed < bottle.Duration)
                     continue;
 
                 Bottles.RemoveAt(i);
@@ -233,7 +241,6 @@ namespace NightRunCharacterSkills
                     Landed = true
                 });
                 ModEntry.Log("毒气炸弹落地：毒圈中心 " + bottle.Landing + "，持续 " + CircleDurationAp + " AP。");
-                PlayShatterSound();
             }
         }
 
