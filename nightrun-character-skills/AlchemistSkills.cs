@@ -28,6 +28,42 @@ namespace NightRunCharacterSkills
         private const float BottleMinFlight = 0.18f;
         private const float BottleDrawScale = 0.78f;
 
+        // 元素药剂（二技能）
+        private const int ElixirBaseDamage = 8;
+        private const int ElixirBouncesMax = 2;
+        private const int ElixirBounceRange = 3; // 7×7：以当前命中敌人为中心 ±3 格
+        private const int ElixirMoveBonusValue = 2;
+        private const float ElixirSpeedCells = 9f;
+        private const float ElixirMinFlight = 0.38f;
+        private const float ElixirMaxFlight = 0.9f;
+        private const float ElixirBounceSpeed = 11f;
+        private const float ElixirBounceMinFlight = 0.24f;
+        private const float ElixirBounceMaxFlight = 0.55f;
+        private const float ElixirDrawScale = 0.8f;
+
+        private enum ElixirKind
+        {
+            Poison,
+            Fire,
+            Ice
+        }
+
+        private sealed class ElixirBottle
+        {
+            public ElixirKind Kind;
+            public Pos From;
+            public Pos To;
+            public int TargetId;
+            public float StartTime;
+            public float Duration;
+            public float ArcHeight;
+            public int BouncesDone;
+            public bool Returning;
+            public bool SoundPlayed;
+            public bool AllBounceAbnormal = true;
+            public readonly HashSet<int> HitIds = new HashSet<int>();
+        }
+
         private static readonly Pos[] Dir8 =
         {
             new Pos(1, 0), new Pos(0, 1), new Pos(-1, 0), new Pos(0, -1),
@@ -60,19 +96,28 @@ namespace NightRunCharacterSkills
         private static readonly List<PoisonCircle> Circles = new List<PoisonCircle>();
         private static readonly List<Bottle> Bottles = new List<Bottle>();
         private static readonly Dictionary<int, PoisonStatus> Statuses = new Dictionary<int, PoisonStatus>();
+        private static readonly List<ElixirBottle> Elixirs = new List<ElixirBottle>();
         private static bool _aimPending;
         private static ActiveSkillDefinition _aimSkill;
+        private static ActiveSkillDefinition _elixirSkill;
+        private static int _elixirMoveBonus;
+        private static bool _elixirReturnGranted;
         private static MethodInfo _reopenMethod;
 
         internal static bool AimPending => _aimPending;
+        internal static int ElixirMoveBonus => _elixirMoveBonus;
 
         internal static void Reset()
         {
             Circles.Clear();
             Bottles.Clear();
             Statuses.Clear();
+            Elixirs.Clear();
             _aimPending = false;
             _aimSkill = null;
+            _elixirSkill = null;
+            _elixirMoveBonus = 0;
+            _elixirReturnGranted = false;
         }
 
         // ---------- 选向与投掷 ----------
@@ -166,6 +211,248 @@ namespace NightRunCharacterSkills
             }
         }
 
+        // ---------- 元素药剂：三瓶自动索敌、弹跳与弹回 ----------
+
+        internal static bool TryCastElementElixir(Battle battle, ActiveSkillDefinition skill)
+        {
+            if (battle == null || battle.Player == null || skill == null)
+                return false;
+
+            Unit player = battle.Player;
+            List<Unit> enemies = new List<Unit>();
+            foreach (Unit unit in battle.Units)
+            {
+                if (unit != null && !unit.IsAlly && !BurnEffects.Incapacitated(unit))
+                    enemies.Add(unit);
+            }
+            if (enemies.Count == 0)
+            {
+                ModEntry.Log("元素药剂：没有可投掷目标。");
+                return false;
+            }
+
+            Pos origin = player.Pos;
+            enemies.Sort((a, b) =>
+            {
+                int da = (a.Pos.X - origin.X) * (a.Pos.X - origin.X) + (a.Pos.Y - origin.Y) * (a.Pos.Y - origin.Y);
+                int db = (b.Pos.X - origin.X) * (b.Pos.X - origin.X) + (b.Pos.Y - origin.Y) * (b.Pos.Y - origin.Y);
+                if (da != db)
+                    return da.CompareTo(db);
+                return a.Id.CompareTo(b.Id);
+            });
+
+            ElixirKind[] kinds = { ElixirKind.Poison, ElixirKind.Fire, ElixirKind.Ice };
+            float now = Time.unscaledTime;
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                Unit target = enemies[i % enemies.Count];
+                float dx = target.Pos.X - origin.X;
+                float dy = target.Pos.Y - origin.Y;
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float duration = Mathf.Clamp(dist / ElixirSpeedCells, ElixirMinFlight, ElixirMaxFlight);
+                ElixirBottle bottle = new ElixirBottle
+                {
+                    Kind = kinds[i],
+                    From = origin,
+                    To = target.Pos,
+                    TargetId = target.Id,
+                    StartTime = now,
+                    Duration = duration,
+                    ArcHeight = Mathf.Clamp(dist * 0.24f, 0.7f, 2.4f)
+                };
+                Elixirs.Add(bottle);
+                ModEntry.Log("元素药剂：投出" + ElixirName(kinds[i]) + "瓶 → 单位 " + target.Id
+                    + "（" + target.Pos + "），飞行 " + duration.ToString("0.00") + " 秒。");
+            }
+
+            Unit first = enemies[0];
+            Pos aim = new Pos(first.Pos.X, first.Pos.Y);
+            player.Facing = DirUtil.Toward(player.Pos, aim, player.Facing);
+
+            _elixirSkill = skill;
+            _elixirReturnGranted = false;
+            PlayElixirThrowSound();
+            RogueSkills.ConsumeCharge(skill);
+            ModHelper.Delay(ModEntry.ModId, 0.02f, RefreshBattleView);
+            return true;
+        }
+
+        private static string ElixirName(ElixirKind kind)
+        {
+            return kind == ElixirKind.Poison ? "毒" : kind == ElixirKind.Fire ? "火" : "冰";
+        }
+
+        private static void PollElixirs(Battle battle)
+        {
+            if (Elixirs.Count == 0)
+                return;
+            if (battle == null)
+                return;
+
+            float now = Time.unscaledTime;
+            for (int i = Elixirs.Count - 1; i >= 0; i--)
+            {
+                ElixirBottle bottle = Elixirs[i];
+                float elapsed = now - bottle.StartTime;
+                if (!bottle.SoundPlayed && elapsed >= bottle.Duration - 0.05f)
+                {
+                    bottle.SoundPlayed = true;
+                    if (!bottle.Returning)
+                        PlayElixirBurstSound();
+                }
+                if (elapsed < bottle.Duration)
+                    continue;
+
+                if (bottle.Returning)
+                {
+                    Elixirs.RemoveAt(i);
+                    OnElixirReturned();
+                    continue;
+                }
+
+                Unit target = battle.Find(bottle.TargetId);
+                if (target == null || BurnEffects.Incapacitated(target))
+                {
+                    Elixirs.RemoveAt(i);
+                    continue;
+                }
+
+                bool wasAbnormal = StatusEffects.IsAbnormal(target);
+                if (bottle.BouncesDone > 0 && !wasAbnormal)
+                    bottle.AllBounceAbnormal = false;
+
+                StatusEffects.ApplyElementElixir(battle, target, (int)bottle.Kind, ElixirBaseDamage);
+                RogueSkills.RequestPlaybackFlush();
+                bottle.HitIds.Add(target.Id);
+
+                bool bounced = false;
+                if (wasAbnormal && bottle.BouncesDone < ElixirBouncesMax)
+                {
+                    Unit next = FindElixirBounceTarget(battle, target.Pos, bottle.HitIds);
+                    if (next != null)
+                    {
+                        bottle.BouncesDone++;
+                        bottle.From = target.Pos;
+                        bottle.To = next.Pos;
+                        bottle.TargetId = next.Id;
+                        bottle.StartTime = now;
+                        float dx = next.Pos.X - target.Pos.X;
+                        float dy = next.Pos.Y - target.Pos.Y;
+                        float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                        bottle.Duration = Mathf.Clamp(dist / ElixirBounceSpeed, ElixirBounceMinFlight, ElixirBounceMaxFlight);
+                        bottle.ArcHeight = Mathf.Clamp(dist * 0.3f, 0.5f, 1.4f);
+                        bottle.SoundPlayed = false;
+                        ModEntry.Log("元素药剂：" + ElixirName(bottle.Kind) + "瓶弹跳至单位 " + next.Id
+                            + "（额外弹跳 " + bottle.BouncesDone + "/" + ElixirBouncesMax + "）。");
+                        bounced = true;
+                    }
+                }
+                if (bounced)
+                    continue;
+
+                // 必须打满 2 次额外弹跳，且两次弹跳命中的目标在命中前都处于异常状态，才弹回炼金术士。
+                if (bottle.BouncesDone >= ElixirBouncesMax && bottle.AllBounceAbnormal)
+                {
+                    bottle.Returning = true;
+                    bottle.From = target.Pos;
+                    bottle.To = battle.Player.Pos;
+                    bottle.TargetId = -1;
+                    bottle.StartTime = now;
+                    float dx = battle.Player.Pos.X - target.Pos.X;
+                    float dy = battle.Player.Pos.Y - target.Pos.Y;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    bottle.Duration = Mathf.Clamp(dist / ElixirBounceSpeed, ElixirBounceMinFlight, ElixirBounceMaxFlight);
+                    bottle.ArcHeight = Mathf.Clamp(dist * 0.3f, 0.5f, 1.4f);
+                    bottle.SoundPlayed = false;
+                    ModEntry.Log("元素药剂：" + ElixirName(bottle.Kind) + "瓶两跳均命中异常，弹回炼金术士。");
+                    continue;
+                }
+
+                Elixirs.RemoveAt(i);
+            }
+        }
+
+        // 以当前命中敌人为中心的 7×7 内，找最近的、本次瓶子尚未命中过的其他敌人。
+        private static Unit FindElixirBounceTarget(Battle battle, Pos center, HashSet<int> hitIds)
+        {
+            Unit best = null;
+            int bestDist = int.MaxValue;
+            foreach (Unit unit in battle.Units)
+            {
+                if (unit == null || unit.IsAlly || BurnEffects.Incapacitated(unit))
+                    continue;
+                if (hitIds.Contains(unit.Id))
+                    continue;
+                int dx = Math.Abs(unit.Pos.X - center.X);
+                int dy = Math.Abs(unit.Pos.Y - center.Y);
+                if (dx > ElixirBounceRange || dy > ElixirBounceRange)
+                    continue;
+                int dist = dx * dx + dy * dy;
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    best = unit;
+                }
+            }
+            return best;
+        }
+
+        private static void OnElixirReturned()
+        {
+            if (_elixirReturnGranted)
+            {
+                ModEntry.Log("元素药剂：已触发过弹回奖励，多瓶弹回只结算一次。");
+                return;
+            }
+            _elixirReturnGranted = true;
+            _elixirMoveBonus = ElixirMoveBonusValue;
+            if (_elixirSkill != null)
+                RogueSkills.RefundChargeCooldown(_elixirSkill, 1);
+            ModEntry.Log("元素药剂：元素瓶回到手中，下次移动最大距离 +" + ElixirMoveBonusValue + "，并返还 1 AP 冷却。");
+        }
+
+        internal static void ConsumeElixirMoveBonus()
+        {
+            if (_elixirMoveBonus <= 0)
+                return;
+            _elixirMoveBonus = 0;
+            ModEntry.Log("元素药剂：移动加速已消耗。");
+        }
+
+        internal static void ClearElixirMoveBonus()
+        {
+            _elixirMoveBonus = 0;
+        }
+
+        private static void PlayElixirThrowSound()
+        {
+            try
+            {
+                ModHelper.PlaySound(ModEntry.ModId, "fx_elixir_throw");
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("播放元素药剂投掷音效失败：" + ex.Message);
+            }
+        }
+
+        private static float _lastElixirBurstAt = -10f;
+
+        private static void PlayElixirBurstSound()
+        {
+            try
+            {
+                if (Time.unscaledTime - _lastElixirBurstAt < 0.05f)
+                    return;
+                _lastElixirBurstAt = Time.unscaledTime;
+                ModHelper.PlaySound(ModEntry.ModId, "fx_elixir_burst");
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("播放元素药剂命中音效失败：" + ex.Message);
+            }
+        }
+
         // 从玩家格中心沿方向逐格推进：墙壁/障碍物格、关门格、敌人格作为截停中心；队友不截停。
         private static Pos RaycastLanding(Battle battle, Pos from, float ux, float uy)
         {
@@ -219,6 +506,7 @@ namespace NightRunCharacterSkills
 
         internal static void Poll(Battle battle)
         {
+            PollElixirs(battle);
             if (Bottles.Count == 0)
                 return;
 
@@ -290,10 +578,10 @@ namespace NightRunCharacterSkills
             Battle battle = SkillRuntime.CurrentBattle;
             if (battle == null)
                 return;
-            if (Bottles.Count == 0 && Circles.Count == 0 && Statuses.Count == 0)
+            if (Bottles.Count == 0 && Circles.Count == 0 && Statuses.Count == 0 && Elixirs.Count == 0)
                 return;
 
-            if (Bottles.Count > 0)
+            if (Bottles.Count > 0 || Elixirs.Count > 0)
                 Poll(battle);
             if (Circles.Count == 0 && Statuses.Count == 0)
                 return;
@@ -528,6 +816,7 @@ namespace NightRunCharacterSkills
                 DrawAim(layer, battle, originX, originY, cell);
                 DrawCircles(layer, originX, originY, cell);
                 DrawBottles(layer, originX, originY, cell);
+                DrawElixirs(layer, originX, originY, cell);
             }
             catch (Exception ex)
             {
@@ -622,6 +911,141 @@ namespace NightRunCharacterSkills
                 image.gameObject.name = "nrcs_alch_bottle";
                 image.raycastTarget = false;
             }
+        }
+
+        // 元素药剂：三色瓶子沿抛物线飞行（命中/弹跳/弹回），并带轻微旋转与拖尾。
+        private static void DrawElixirs(RectTransform layer, float originX, float originY, float cell)
+        {
+            if (Elixirs.Count == 0)
+                return;
+
+            Sprite sprite = RogueSkills.LoadFx("nrcs_alch_bottle");
+            float now = Time.unscaledTime;
+            float size = cell * ElixirDrawScale;
+            for (int i = 0; i < Elixirs.Count; i++)
+            {
+                ElixirBottle bottle = Elixirs[i];
+                float t = bottle.Duration > 0f ? Mathf.Clamp01((now - bottle.StartTime) / bottle.Duration) : 1f;
+                Color tint = ElixirTint(bottle.Kind);
+                if (bottle.Returning)
+                    tint = Color.Lerp(tint, Color.white, 0.35f);
+
+                // 拖尾：沿抛物线取稍早的几个位置，透明度递减。
+                for (int k = 3; k >= 1; k--)
+                {
+                    float tt = t - k * 0.055f;
+                    if (tt <= 0f)
+                        continue;
+                    Vector2 pos = ElixirPoint(bottle, tt, originX, originY, cell);
+                    float trailSize = size * (1f - k * 0.12f);
+                    Color trailColor = tint;
+                    trailColor.a = 0.32f - k * 0.07f;
+                    Image trail = CharacterUi.Box(layer, pos.x - trailSize / 2f, pos.y - trailSize / 2f,
+                        trailSize, trailSize, trailColor);
+                    if (sprite != null)
+                    {
+                        trail.sprite = sprite;
+                        trail.preserveAspect = true;
+                    }
+                    trail.gameObject.name = "nrcs_elixir_trail";
+                    trail.raycastTarget = false;
+                }
+
+                Vector2 p = ElixirPoint(bottle, t, originX, originY, cell);
+                Image image = CharacterUi.Box(layer, p.x - size / 2f, p.y - size / 2f, size, size, tint);
+                if (sprite != null)
+                {
+                    image.sprite = sprite;
+                    image.preserveAspect = true;
+                }
+                image.gameObject.name = "nrcs_elixir_bottle";
+                image.raycastTarget = false;
+
+                // 按抛物线切线方向倾斜，再叠加一点自转，让抛掷更有动感。
+                // CharacterUi.Box 默认 pivot 在左上角，旋转前改为中心 pivot 并重设位置，避免绕角甩动。
+                RectTransform rt = image.rectTransform;
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(p.x, -p.y);
+                float fx = bottle.From.X + 0.5f;
+                float fy = bottle.From.Y + 0.5f;
+                float tx = bottle.To.X + 0.5f;
+                float ty = bottle.To.Y + 0.5f;
+                float dx = (tx - fx) * cell;
+                float dy = (ty - fy) * cell - Mathf.Cos(t * Mathf.PI) * Mathf.PI * bottle.ArcHeight * cell;
+                float angle = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                angle += (bottle.Returning ? -1f : 1f) * t * 360f;
+                rt.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
+        }
+
+        private static Vector2 ElixirPoint(ElixirBottle bottle, float t, float originX, float originY, float cell)
+        {
+            float fx = bottle.From.X + 0.5f;
+            float fy = bottle.From.Y + 0.5f;
+            float tx = bottle.To.X + 0.5f;
+            float ty = bottle.To.Y + 0.5f;
+            float cx = originX + Mathf.Lerp(fx, tx, t) * cell;
+            float cy = originY + Mathf.Lerp(fy, ty, t) * cell - Mathf.Sin(t * Mathf.PI) * bottle.ArcHeight * cell;
+            return new Vector2(cx, cy);
+        }
+
+        private static Color ElixirTint(ElixirKind kind)
+        {
+            switch (kind)
+            {
+                case ElixirKind.Poison:
+                    return new Color(0.55f, 1f, 0.55f, 0.95f);
+                case ElixirKind.Fire:
+                    return new Color(1f, 0.52f, 0.32f, 0.95f);
+                default:
+                    return new Color(0.52f, 0.82f, 1f, 0.95f);
+            }
+        }
+    }
+
+    // 元素药剂弹回奖励：当回合内下一次移动最大距离 +2。
+    [HarmonyPatch("NightRun.Rules.Battle", "MoveCellsOf")]
+    internal static class AlchemistMoveCellsPatch
+    {
+        private static void Postfix(Battle __instance, Unit u, ref int __result)
+        {
+            if (__instance == null || __instance.Player == null || u == null)
+                return;
+            if (u.Id != __instance.Player.Id)
+                return;
+            int bonus = AlchemistSkills.ElixirMoveBonus;
+            if (bonus > 0)
+                __result += bonus;
+        }
+    }
+
+    // 真实移动成功后消耗下一次移动加成；原版移动预览的克隆体不消耗。
+    [HarmonyPatch("NightRun.Rules.Battle", "DoMove")]
+    internal static class AlchemistMoveConsumePatch
+    {
+        private static void Postfix(Battle __instance, Unit actor, bool dry, bool __result)
+        {
+            if (!__result || dry)
+                return;
+            if (!ReferenceEquals(__instance, SkillRuntime.CurrentBattle))
+                return;
+            if (actor == null || __instance.Player == null || actor.Id != __instance.Player.Id)
+                return;
+            AlchemistSkills.ConsumeElixirMoveBonus();
+        }
+    }
+
+    // 回合结束清掉未使用的移动加成（当回合内有效）。
+    [HarmonyPatch("NightRun.Rules.Battle", "Apply")]
+    internal static class AlchemistEndTurnPatch
+    {
+        private static void Postfix(Battle __instance, BattleAction a)
+        {
+            if (a.Type != ActionType.EndTurn)
+                return;
+            if (!ReferenceEquals(__instance, SkillRuntime.CurrentBattle))
+                return;
+            AlchemistSkills.ClearElixirMoveBonus();
         }
     }
 }

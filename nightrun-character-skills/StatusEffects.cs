@@ -226,6 +226,52 @@ namespace NightRunCharacterSkills
             return 0;
         }
 
+        // 炼金术士「元素药剂」：命中后爆炸并生成对应元素圈，异常状态与混沌打击同款。
+        // kind：0 毒、1 火、2 冰；baseDmg 为落地基础攻击力。
+        internal static void ApplyElementElixir(Battle battle, Unit target, int kind, int baseDmg)
+        {
+            if (battle == null || target == null || target.IsAlly)
+                return;
+
+            switch (kind)
+            {
+                case 0:
+                    BurnEffects.SpawnExplosion(target.Pos, 1.4f);
+                    SpawnZone(battle, ZoneKind.Poison, target.Pos, baseDmg);
+                    ApplyPoison(target, baseDmg);
+                    break;
+                case 1:
+                    Explode(battle, target.Pos, baseDmg, 3.5f, 50);
+                    Explode(battle, target.Pos, baseDmg, 1.4f, 15);
+                    SpawnZone(battle, ZoneKind.Fire, target.Pos, baseDmg);
+                    BurnEffects.ApplyBurn(target, SkillExtraAttackPatch.CurrentWeapon);
+                    break;
+                case 2:
+                    BurnEffects.SpawnExplosion(target.Pos, 1.4f);
+                    SpawnZone(battle, ZoneKind.Ice, target.Pos, baseDmg);
+                    ApplyFreeze(battle, target);
+                    break;
+            }
+            ModEntry.Log("元素药剂命中：单位 " + target.Id + "，元素 " + kind + "，基础伤害 " + baseDmg + "。");
+        }
+
+        // 是否已处于异常状态：混沌打击的灼烧/中毒/冰冻/眩晕/感电/减速，以及炼金术士一技能的毒与减速。
+        internal static bool IsAbnormal(Unit unit)
+        {
+            if (unit == null)
+                return false;
+            if (BurnEffects.IsBurning(unit.Id))
+                return true;
+            if (unit.StunTurns > 0)
+                return true;
+            UnitStatus status;
+            if (Statuses.TryGetValue(unit.Id, out status) && status.Any)
+                return true;
+            if (AlchemistSkills.PoisonTierOf(unit.Id) > 0 || AlchemistSkills.IsSlowed(unit.Id))
+                return true;
+            return false;
+        }
+
         private static EffectKind RollEffect()
         {
             int total = 0;

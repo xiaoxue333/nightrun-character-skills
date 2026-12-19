@@ -281,6 +281,27 @@ namespace NightRunCharacterSkills
             ModEntry.Log(skill.Name + " 恢复使用次数，当前 " + have + "/" + skill.Charges + "。");
         }
 
+        // 消耗 1 次充能（元素药剂等由技能内部结算的技能使用）。
+        internal static void ConsumeCharge(ActiveSkillDefinition skill)
+        {
+            if (skill == null || skill.Charges <= 0)
+                return;
+            int left = Math.Max(0, ChargesRemaining(skill) - 1);
+            Charges[skill.Id] = left;
+            ModEntry.Log("消耗次数：" + skill.Name + "，剩余 " + left + "/" + skill.Charges + "。");
+        }
+
+        // 返还 1 AP 充能冷却：直接推进充能进度（未满充能时生效）。
+        internal static void RefundChargeCooldown(ActiveSkillDefinition skill, int ap)
+        {
+            if (skill == null || skill.Charges <= 0 || skill.ChargeRecoverAp <= 0 || ap <= 0)
+                return;
+            if (ChargesRemaining(skill) >= skill.Charges)
+                return;
+            RecoverCharge(skill, ap);
+            ModEntry.Log(skill.Name + "：返还 " + ap + " AP 冷却。");
+        }
+
         internal static bool TryActivate(Battle battle, ActiveSkillDefinition skill)
         {
             if (battle == null || battle.IsOver || battle.Player == null)
@@ -347,6 +368,10 @@ namespace NightRunCharacterSkills
                         deferred = true;
                         ok = true;
                     }
+                    break;
+                case "alchemist_skill2":
+                    ok = AlchemistSkills.TryCastElementElixir(battle, skill);
+                    deferred = true;
                     break;
                 default:
                     ok = false;
