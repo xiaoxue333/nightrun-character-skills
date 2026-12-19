@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
+using NightRun;
 using NightRun.Rules;
 using TMPro;
 using UnityEngine;
@@ -1046,13 +1048,52 @@ namespace NightRunCharacterSkills
 
                 float totalWidth = icons.Count * IconSize + (icons.Count - 1) * IconGap;
                 float startX = originX + unit.Pos.X * cell + (cell - totalWidth) / 2f;
-                float y = originY + unit.Pos.Y * cell - IconSize - 2f;
+                // 状态图标放在原版头顶行（护甲/血条/意图/原生状态）之上，避免压住血条和敌人。
+                float px = originX + unit.Pos.X * cell;
+                float py = originY + unit.Pos.Y * cell;
+                float top = HeadTop(unit, px, py, cell);
+                float y = top - IconSize - 2f;
 
                 for (int i = 0; i < icons.Count; i++)
                 {
                     DrawIcon(layer, icons[i], startX + i * (IconSize + IconGap), y);
                 }
             }
+        }
+
+        private static FieldInfo _headStackField;
+        private static MethodInfo _stackOfMethod;
+
+        // 通过反射读取原版头顶行（护甲/血条/意图/原生状态）最上沿，避免直接引用内部成员。
+        private static float HeadTop(Unit unit, float px, float py, float cell)
+        {
+            try
+            {
+                if (_headStackField == null)
+                    _headStackField = typeof(BattleView).GetField("_headStack", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                Dictionary<int, HeadRow.Stack> stacks = _headStackField != null ? _headStackField.GetValue(null) as Dictionary<int, HeadRow.Stack> : null;
+                HeadRow.Stack stack;
+                if (stacks != null && stacks.TryGetValue(unit.Id, out stack) && stack.Top > 0f)
+                    return stack.Top;
+
+                if (_stackOfMethod == null)
+                    _stackOfMethod = typeof(BattleView).GetMethod("StackOf", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_stackOfMethod != null)
+                {
+                    object res = _stackOfMethod.Invoke(null, new object[] { unit, px, py, true, false, false });
+                    if (res is HeadRow.Stack)
+                    {
+                        stack = (HeadRow.Stack)res;
+                        if (stack.Top > 0f)
+                            return stack.Top;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("读取敌人头顶行位置失败：" + ex.Message);
+            }
+            return py - cell * 0.62f;
         }
 
         private static List<IconSpec> IconsOf(int id)
