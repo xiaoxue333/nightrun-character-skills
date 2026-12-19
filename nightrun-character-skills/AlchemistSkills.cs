@@ -24,8 +24,8 @@ namespace NightRunCharacterSkills
         private const int MaxTier = 3;
         private static readonly int[] TierDamage = { 0, 3, 4, 5 };
         private const float SpreadDegrees = 20f;
-        private const float BottleSpeedCells = 30f;
-        private const float BottleMinFlight = 0.14f;
+        private const float BottleSpeedCells = 12f;
+        private const float BottleMinFlight = 0.18f;
         private const float BottleDrawScale = 0.78f;
 
         private static readonly Pos[] Dir8 =
@@ -257,7 +257,7 @@ namespace NightRunCharacterSkills
         }
 
         // 音效素材接入后改 true（或直接删除该开关）。
-        private static bool ShatterSoundReady = false;
+        private static bool ShatterSoundReady = true;
 
         // ---------- AP 时钟结算 ----------
 
