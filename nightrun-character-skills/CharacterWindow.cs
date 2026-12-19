@@ -69,21 +69,64 @@ namespace NightRunCharacterSkills
             CharacterUi.Button(_window, 892f, 608f, 200f, 36f, "关闭", 15f, false, true, Close);
         }
 
-        private static MethodInfo _openLookMethod;
+        private static MethodInfo _lookOpenMethod;
+        private static MethodInfo _setShownMethod;
+        private static MethodInfo _showBoardMethod;
+        private static PropertyInfo _activeProperty;
+        private static FieldInfo _routeField;
 
         private static void OpenNativeLook()
         {
             try
             {
+                // 不能调用 RunSession.OpenLook：它被本模组的 Prefix 拦截会回到角色窗口。
+                // 这里直接打开原生 LookWindow，并复刻 OpenLook 的目标板显隐逻辑。
                 Close();
-                if (_openLookMethod == null)
-                    _openLookMethod = typeof(NightRun.RunSession).GetMethod("OpenLook", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-                if (_openLookMethod != null)
-                    _openLookMethod.Invoke(null, null);
+                if (_lookOpenMethod == null)
+                    _lookOpenMethod = typeof(NightRun.LookWindow).GetMethod("Open", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_setShownMethod == null)
+                    _setShownMethod = typeof(NightRun.TargetBoard).GetMethod("SetShown", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_showBoardMethod == null)
+                    _showBoardMethod = typeof(NightRun.RunSession).GetMethod("ShowBoard", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_activeProperty == null)
+                    _activeProperty = typeof(NightRun.RunSession).GetProperty("Active", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_routeField == null)
+                    _routeField = typeof(NightRun.RunSession).GetField("_route", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_lookOpenMethod == null || _setShownMethod == null)
+                {
+                    ModEntry.Log("打开外观窗口失败：找不到原生方法。");
+                    return;
+                }
+
+                bool opened = (bool)_lookOpenMethod.Invoke(null, new object[] { (Action)OnNativeLookClosed });
+                if (!opened)
+                {
+                    ModEntry.Log("打开外观窗口失败：原生 LookWindow.Open 返回 false。");
+                    return;
+                }
+                _setShownMethod.Invoke(null, new object[] { false });
             }
             catch (Exception ex)
             {
                 ModEntry.Log("打开外观窗口失败：" + ex);
+            }
+        }
+
+        private static void OnNativeLookClosed()
+        {
+            try
+            {
+                bool active = _activeProperty != null && (bool)_activeProperty.GetValue(null);
+                bool noRoute = _routeField == null || _routeField.GetValue(null) == null;
+                if (!active || !noRoute)
+                    return;
+                _setShownMethod.Invoke(null, new object[] { true });
+                if (_showBoardMethod != null)
+                    _showBoardMethod.Invoke(null, null);
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("关闭外观窗口后恢复目标板失败：" + ex);
             }
         }
 

@@ -156,6 +156,59 @@ namespace NightRunCharacterSkills
         private static FieldInfo _ambientField;
         private static FieldInfo _spriteBalanceField;
         private static MethodInfo _drawTokenMethod;
+        private static PropertyInfo _lookCurrentProperty;
+        private static FieldInfo _lookModeField;
+        private static FieldInfo _lookBodyField;
+        private static FieldInfo _lookSkinField;
+        private static FieldInfo _lookHairField;
+        private static FieldInfo _lookHairColorField;
+        private static FieldInfo _lookShirtField;
+        private static FieldInfo _lookPantsField;
+        private static MethodInfo _tokenForMethod;
+        private static FieldInfo _tokenSpriteField;
+        private static FieldInfo _tokenMadeField;
+
+        private static bool EnsureLookReflection()
+        {
+            if (_handItemMethod == null)
+                _handItemMethod = typeof(RunSession).GetMethod("HandItem", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_handItem == null && _handItemMethod != null)
+                _handItem = (Func<int, GameItem>)Delegate.CreateDelegate(typeof(Func<int, GameItem>), _handItemMethod);
+            if (_ambientField == null)
+                _ambientField = typeof(BattleView).GetField("Ambient", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_spriteBalanceField == null)
+                _spriteBalanceField = typeof(BattleView).GetField("SpriteBalance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_drawTokenMethod == null)
+                _drawTokenMethod = typeof(LookWindow).GetMethod("DrawToken", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_lookCurrentProperty == null)
+                _lookCurrentProperty = typeof(Looks).GetProperty("Current", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            Type choiceType = typeof(LookChoice);
+            if (_lookModeField == null)
+                _lookModeField = choiceType.GetField("Mode", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_lookBodyField == null)
+                _lookBodyField = choiceType.GetField("Body", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_lookSkinField == null)
+                _lookSkinField = choiceType.GetField("Skin", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_lookHairField == null)
+                _lookHairField = choiceType.GetField("Hair", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_lookHairColorField == null)
+                _lookHairColorField = choiceType.GetField("HairColor", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_lookShirtField == null)
+                _lookShirtField = choiceType.GetField("Shirt", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_lookPantsField == null)
+                _lookPantsField = choiceType.GetField("Pants", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_tokenForMethod == null)
+                _tokenForMethod = typeof(Looks).GetMethod("TokenFor", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            Type tokenType = typeof(LookToken);
+            if (_tokenSpriteField == null)
+                _tokenSpriteField = tokenType.GetField("Sprite", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_tokenMadeField == null)
+                _tokenMadeField = tokenType.GetField("Made", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            return _handItem != null && _ambientField != null && _spriteBalanceField != null && _drawTokenMethod != null
+                && _lookCurrentProperty != null && _lookModeField != null && _lookBodyField != null && _lookSkinField != null
+                && _lookHairField != null && _lookHairColorField != null && _lookShirtField != null && _lookPantsField != null
+                && _tokenForMethod != null && _tokenSpriteField != null && _tokenMadeField != null;
+        }
 
         private static bool TryDrawCustomLook(RectTransform layer, Unit u, float px, float py, bool flip, float cell)
         {
@@ -164,30 +217,25 @@ namespace NightRunCharacterSkills
                 CharacterState.EnsureLoaded();
                 if (!CharacterState.UseCustomLook)
                     return false;
-                NightRun.LookChoice look = NightRun.Looks.Current;
+
+                // Looks / LookChoice / LookToken 等在运行时是 internal，全部反射读取。
+                if (!EnsureLookReflection())
+                    return false;
+                object look = _lookCurrentProperty.GetValue(null);
                 if (look == null || IsDefaultLook(look))
                     return false;
 
-                // HandItem / Ambient / SpriteBalance / DrawToken 在运行时是 internal，需反射调用。
-                if (_handItemMethod == null)
-                    _handItemMethod = typeof(RunSession).GetMethod("HandItem", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-                if (_handItem == null && _handItemMethod != null)
-                    _handItem = (Func<int, GameItem>)Delegate.CreateDelegate(typeof(Func<int, GameItem>), _handItemMethod);
-                if (_ambientField == null)
-                    _ambientField = typeof(BattleView).GetField("Ambient", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-                if (_spriteBalanceField == null)
-                    _spriteBalanceField = typeof(BattleView).GetField("SpriteBalance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-                if (_drawTokenMethod == null)
-                    _drawTokenMethod = typeof(LookWindow).GetMethod("DrawToken", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-                if (_handItem == null || _ambientField == null || _spriteBalanceField == null || _drawTokenMethod == null)
+                object token = _tokenForMethod.Invoke(null, new object[] { u.Hands, _handItem, false });
+                if (token == null)
+                    return false;
+                Sprite sprite = (Sprite)_tokenSpriteField.GetValue(token);
+                if (sprite == null)
                     return false;
 
-                NightRun.LookToken token = NightRun.Looks.TokenFor(u.Hands, _handItem, false);
-                if (token == null || token.Sprite == null)
-                    return false;
                 Color ambient = (Color)_ambientField.GetValue(null);
                 Color balance = (Color)_spriteBalanceField.GetValue(null);
-                Color tint = token.Made ? (balance * ambient) : ambient;
+                bool made = (bool)_tokenMadeField.GetValue(token);
+                Color tint = made ? (balance * ambient) : ambient;
                 _drawTokenMethod.Invoke(null, new object[] { layer, token, px, py, cell, flip, tint });
                 return true;
             }
@@ -198,10 +246,17 @@ namespace NightRunCharacterSkills
             }
         }
 
-        private static bool IsDefaultLook(NightRun.LookChoice look)
+        private static bool IsDefaultLook(object look)
         {
-            return look.Mode != "upload" && look.Body == "m" && look.Skin == 0 && look.Hair == "0"
-                && look.HairColor == 0 && look.Shirt == 0 && look.Pants == 1;
+            string mode = (string)_lookModeField.GetValue(look);
+            string body = (string)_lookBodyField.GetValue(look);
+            int skin = (int)_lookSkinField.GetValue(look);
+            string hair = (string)_lookHairField.GetValue(look);
+            int hairColor = (int)_lookHairColorField.GetValue(look);
+            int shirt = (int)_lookShirtField.GetValue(look);
+            int pants = (int)_lookPantsField.GetValue(look);
+            return mode != "upload" && body == "m" && skin == 0 && hair == "0"
+                && hairColor == 0 && shirt == 0 && pants == 1;
         }
     }
 }
