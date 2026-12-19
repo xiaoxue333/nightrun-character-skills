@@ -652,6 +652,65 @@ namespace NightRunCharacterSkills
 
         internal static bool GroundBladeActive => _gbActive;
 
+        // 地堂刀持续期间只允许位移与停止技能；结束回合/离开战斗放行，避免无法结束回合。
+        internal static bool GroundBladeBlocks(ActionType type)
+        {
+            switch (type)
+            {
+                case ActionType.Move:
+                case ActionType.EndTurn:
+                case ActionType.Leave:
+                    return false;
+                default:
+                    return true;
+            }
+        }
+
+        private static PropertyInfo _hintProperty;
+        private static MethodInfo _noApMethod;
+        private static bool _hintBroken;
+        private static bool _noApBroken;
+
+        // 拦截被禁止的动作：写提示文字并播放原版拒绝音效（两者均为私有成员，走反射）。
+        internal static void DenyGroundBladeAction(ActionType type)
+        {
+            ModEntry.Log("地堂刀持续期间只能移动或停止技能，已阻止动作：" + type + "。");
+            try
+            {
+                if (!_hintBroken)
+                {
+                    if (_hintProperty == null)
+                        _hintProperty = typeof(BattleView).GetProperty("_hint", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (_hintProperty != null)
+                        _hintProperty.SetValue(null, "地堂刀持续期间只能移动或停止技能。", null);
+                    else
+                        _hintBroken = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                _hintBroken = true;
+                ModEntry.Log("地堂刀提示设置失败：" + ex.Message);
+            }
+            try
+            {
+                if (!_noApBroken)
+                {
+                    if (_noApMethod == null)
+                        _noApMethod = typeof(BattleView).GetMethod("NoAp", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (_noApMethod != null)
+                        _noApMethod.Invoke(null, null);
+                    else
+                        _noApBroken = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                _noApBroken = true;
+                ModEntry.Log("地堂刀拒绝音效失败：" + ex.Message);
+            }
+        }
+
         internal static void OnActiveStart(ActiveSkillDefinition skill)
         {
             if (skill == null || skill.Id != "rogue_ground_blade")
@@ -2419,6 +2478,23 @@ namespace NightRunCharacterSkills
         }
     }
 
+    // 地堂刀持续期间：除位移、停止技能与结束回合外，其余玩家动作（攻击、道具、交互等）一律拦截。
+    [HarmonyPatch("NightRun.BattleView", "Do")]
+    internal static class RogueGroundBladeLockPatch
+    {
+        private static bool Prefix(BattleAction a, ref bool __result)
+        {
+            if (!RogueSkills.GroundBladeActive)
+                return true;
+            if (!RogueSkills.GroundBladeBlocks(a.Type))
+                return true;
+
+            __result = false;
+            RogueSkills.DenyGroundBladeAction(a.Type);
+            return false;
+        }
+    }
+
     // 地堂刀持续期间接管移动：八方向直线位移，避开原版四向寻路。
     [HarmonyPatch("NightRun.Rules.Battle", "DoMove")]
     internal static class RogueGroundBladeWalkPatch
@@ -2442,22 +2518,32 @@ namespace NightRunCharacterSkills
         private static Pos _from;
         private static bool _armed;
 
-        private static void Prefix(Battle __instance, BattleAction a)
+        private static bool Prefix(Battle __instance, BattleAction a, ref bool __result)
         {
             _armed = false;
             if (!RogueSkills.GroundBladeActive)
-                return;
+                return true;
             if (__instance == null || __instance.Player == null)
-                return;
-            if (a.Type != ActionType.Move)
-                return;
+                return true;
 
             Unit actor = __instance.ActorOf(a);
             if (actor == null || actor.Id != __instance.Player.Id)
-                return;
+                return true;
+
+            // 兜底：直接走 RecApply/Apply 的玩家动作（切换射击模式、装弹、装备等）同样拦截。
+            if (RogueSkills.GroundBladeBlocks(a.Type))
+            {
+                __result = false;
+                RogueSkills.DenyGroundBladeAction(a.Type);
+                return false;
+            }
+
+            if (a.Type != ActionType.Move)
+                return true;
 
             _from = __instance.Player.Pos;
             _armed = true;
+            return true;
         }
 
         private static void Postfix(Battle __instance)

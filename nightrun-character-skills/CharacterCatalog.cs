@@ -109,7 +109,7 @@ namespace NightRunCharacterSkills
                     "rogue_iai", "居合斩", "选方向突进至多 4 格（可斜向），穿过路径敌人并各造成 8 点；终点有敌人时与其错位，将其强制移到身后。初始 4 次，每 4 行动点恢复 1 次。",
                     "nrcs_skill_rogue_iai", 0, 0, 0, 4, true, 4),
                 new ActiveSkillDefinition(
-                    "rogue_ground_blade", "地堂刀", "无敌 6 行动点：移动翻倍、八方向位移，撞人 3 点，可再次点击提前结束；结束回旋斩，伤害 = 持续 +3（上限 9）。",
+                    "rogue_ground_blade", "地堂刀", "无敌 6 行动点：持续期间只能移动或再次点击结束，移动翻倍、八方向位移，撞人 3 点；结束回旋斩，伤害 = 持续 +3（上限 9）。",
                     "nrcs_skill_rogue_ground_blade", 6, 6, 0, 0, false, 0, true, true))
             {
                 PreviewKey = "nrcs_rogue"
