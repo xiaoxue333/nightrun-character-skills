@@ -9,8 +9,8 @@ namespace NightRunCharacterSkills
     /// <summary>
     /// 炼金术士三技能「蜜汁饮剂」：
     /// 最多储存 4 次、不耗行动点、每 4 行动点恢复 1 次；点按消耗全部储存，
-    /// 在地面放置一瓶 1×2 饮剂。每消耗 1 次储存，瓶内从下往上填充一层随机色格，
-    /// 并从全部食物词条中随机抽取一条；无论抽到什么，作为饮品始终能补充水分，价值恒为 0。
+    /// 在地面放置一瓶 2×2 饮剂。瓶内平均分四层，每层用 4 种随机颜色中的一种纯色填充，
+    /// 每消耗 1 次储存填一层并抽取一条食物词条；无论抽到什么，作为饮品始终能补充水分，价值恒为 0。
     /// </summary>
     internal static class HoneyBrew
     {
@@ -23,6 +23,25 @@ namespace NightRunCharacterSkills
 
         internal const int MaxLayers = 4;
         internal const int Kcal = 100;
+        // 36×42 原图像素略大，通过 PPU 缩到约 31×36 显示，配合 2×2 占格。
+        private const float SpritePpu = 116f;
+
+        // 鸡尾酒分层色板：每瓶按种子随机取其中 4 种不同颜色，每层纯色。
+        private static readonly Color32[] CocktailPalette =
+        {
+            new Color32(224, 54, 54, 255),
+            new Color32(242, 124, 40, 255),
+            new Color32(244, 204, 64, 255),
+            new Color32(132, 214, 72, 255),
+            new Color32(48, 190, 120, 255),
+            new Color32(54, 196, 214, 255),
+            new Color32(64, 142, 236, 255),
+            new Color32(132, 100, 230, 255),
+            new Color32(214, 88, 196, 255),
+            new Color32(240, 120, 152, 255),
+            new Color32(180, 116, 64, 255),
+            new Color32(232, 232, 232, 255)
+        };
 
         internal static readonly string[] TraitNames =
         {
@@ -64,7 +83,7 @@ namespace NightRunCharacterSkills
             }
 
             RogueSkills.ConsumeCharges(skill, layers);
-            ModEntry.Log("蜜汁饮剂：消耗全部 " + layers + " 次储存，在地面放置 1×2 饮剂，词条："
+            ModEntry.Log("蜜汁饮剂：消耗全部 " + layers + " 次储存，在地面放置 2×2 饮剂，词条："
                 + DescribeTraits(bottle) + "。");
             ModHelper.Delay(ModEntry.ModId, 0.02f, AlchemistSkills.RefreshBattleView);
             return true;
@@ -77,8 +96,8 @@ namespace NightRunCharacterSkills
             GameItem item = ItemDirectory.CreateEmptyItem()
                 .SetName("蜜汁饮剂")
                 .SetSpriteAndShapeFromMod(ModEntry.ModId, BaseSpriteKey);
-            // 贴图 36×42，占格固定为 1×2。
-            item.SetShape(new GridShapeBuilder().SetData(new byte[] { 1, 1 }, 1));
+            // 贴图 36×42，占格固定为 2×2。
+            item.SetShape(new GridShapeBuilder().SetData(new byte[] { 1, 1, 1, 1 }, 2));
             item.shortDescription = "一瓶随机词条的炼金药剂，始终能补充水分。";
             item.flavorText = "炼金术士随手调配的饮剂，喝下去之前谁也不知道会中什么。";
             ZeroValue(item);
@@ -104,7 +123,7 @@ namespace NightRunCharacterSkills
             EnsureSprite(spriteKey);
 
             item.SetSpriteAndShapeFromMod(ModEntry.ModId, spriteKey);
-            item.SetShape(new GridShapeBuilder().SetData(new byte[] { 1, 1 }, 1));
+            item.SetShape(new GridShapeBuilder().SetData(new byte[] { 1, 1, 1, 1 }, 2));
             ZeroValue(item);
             item.ModifyTag(LayerTag, state => state.Enable().SetInt(layers));
             item.ModifyTag(SeedTag, state => state.Enable().SetInt(seed));
@@ -218,28 +237,32 @@ namespace NightRunCharacterSkills
                 bounds[i] = top + Mathf.RoundToInt(i * totalHeight / 4f);
 
             System.Random rng = new System.Random(seed);
+            // 随机取 4 种不同颜色，瓶底到瓶顶依次使用，形成鸡尾酒分层。
+            int[] order = new int[CocktailPalette.Length];
+            for (int i = 0; i < order.Length; i++)
+                order[i] = i;
+            for (int i = order.Length - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                int tmp = order[i];
+                order[i] = order[j];
+                order[j] = tmp;
+            }
+
             for (int layer = 0; layer < layers; layer++)
             {
                 // 从瓶底往上填：第 0 层用最下面一段。
                 int band = 3 - layer;
                 int from = bounds[band];
                 int to = bounds[band + 1];
+                Color32 color = CocktailPalette[order[layer % order.Length]];
                 for (int y = from; y < to; y++)
                 {
                     for (int x = x0; x < x1; x++)
                     {
                         if (GetTop(pixels, width, height, x, y).a != 0)
                             continue;
-                        float hue = (float)rng.NextDouble();
-                        float sat = 0.55f + (float)rng.NextDouble() * 0.45f;
-                        float val = 0.70f + (float)rng.NextDouble() * 0.30f;
-                        Color color = Color.HSVToRGB(hue, sat, val);
-                        Color32 cell = new Color32(
-                            (byte)Mathf.Clamp(Mathf.RoundToInt(color.r * 255f), 0, 255),
-                            (byte)Mathf.Clamp(Mathf.RoundToInt(color.g * 255f), 0, 255),
-                            (byte)Mathf.Clamp(Mathf.RoundToInt(color.b * 255f), 0, 255),
-                            255);
-                        SetTop(pixels, width, height, x, y, cell);
+                        SetTop(pixels, width, height, x, y, color);
                     }
                 }
             }
@@ -249,7 +272,7 @@ namespace NightRunCharacterSkills
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.SetPixels32(pixels);
             texture.Apply(false, false);
-            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), 100f);
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), SpritePpu);
             mod.Sprites[key] = sprite;
         }
 

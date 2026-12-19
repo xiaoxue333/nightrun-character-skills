@@ -163,7 +163,7 @@ namespace NightRunCharacterSkills
                     "nrcs_skill_alchemist_skill2", 0, 0, 0, 3, true, 5),
                 new ActiveSkillDefinition(
                     "alchemist_skill3", "蜜汁饮剂",
-                    "不耗行动点，最多储存4次（每4行动点回1次）。点按消耗全部储存，在地面放置一瓶1×2蜜汁饮剂：每层随机填色并抽取1条食物词条，始终补充水分，价值为0。",
+                    "不耗行动点，最多储存4次（每4行动点回1次）。点按消耗全部储存，在地面放置一瓶2×2蜜汁饮剂：瓶内分4层填4种随机分层色，每层抽1条食物词条，始终补充水分，价值为0。",
                     "nrcs_skill_alchemist_skill3", 0, 0, 0, 4, true, 4))
             {
                 PreviewKey = "nrcs_alchemist"
