@@ -146,8 +146,13 @@ namespace NightRunCharacterSkills
             _lastExplosionSoundAt = -10f;
         }
 
+        // 放技能音效：用户单独录制的部署音 fx_eng_deploy.wav（0.73–2.25s，峰值归一到 0.65）。
+        private static void PlayDeploySound()
+        {
+            ModHelper.PlaySound(ModEntry.ModId, "fx_eng_deploy");
+        }
+
         // 子弹命中：用户提供音频.mp4 第二段（3.56–5.75s）裁出的单发周期 fx_eng_hit.wav，0.04 秒防叠音。
-        // 放技能音效待用户单独录制后接入。
         private static void PlayBulletHitSound()
         {
             if (Time.unscaledTime - _lastHitSoundAt < 0.04f)
@@ -197,6 +202,7 @@ namespace NightRunCharacterSkills
                 NextVolleyAt = 0f
             };
             Turrets.Add(turret);
+            PlayDeploySound();
             SkillRuntime.BeginCooldown(skill);
             ModEntry.Log("工程炮台：在 " + pos + " 放置，生命 " + turret.Hp
                 + "，持续 " + turret.ApLeft + " AP，当前共 " + Turrets.Count + " 个。");
