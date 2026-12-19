@@ -12,7 +12,7 @@
 | 安装位置 | `D:\SteamLibrary\steamapps\workshop\content\4348910\3856645461\`（订阅版即唯一副本；手动 `Mods\nightrun_character_skills` 已于 2026-12-15 删除，勿再建） |
 | 当前版本 | **0.9.92**（已安装到订阅目录，源/安装一致） |
 | 安装 DLL MD5 | `C415C5185E877BFD2DF5CB38409B7508`（0.9.92） |
-| 创意工坊 | **3856645461**「长夜：元气拓展」 https://steamcommunity.com/sharedfiles/filedetails/?id=3856645461 ；简介已更新至 0.9.92（含工程师「工程炮台」说明），仍含「暗影之刃」「奥术闪电」演示动图 |
+| 创意工坊 | **3856645461**「长夜：元气拓展」 https://steamcommunity.com/sharedfiles/filedetails/?id=3856645461 ；简介已精简为六角色技能名列表（无细节数值），保留「暗影之刃」「奥术闪电」演示动图 |
 | 后续更新上传 | 跑 `C:\steamcmd\nrcs_upload\upload.ps1`（vdf 已带 publishedfileid；脚本与路径必须纯英文，见开发笔记「踩坑」）；0.9.92 已于 2026-12-20 上传成功（ManifestID `4647100161734842972`） |
 | 构建状态 | Release 0 警告 0 错误；NightRun / Assembly-CSharp 两项 Cecil 均 TOTAL 0 |
 
