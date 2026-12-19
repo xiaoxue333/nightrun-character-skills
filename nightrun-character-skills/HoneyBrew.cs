@@ -54,22 +54,36 @@ namespace NightRunCharacterSkills
         private static int _baseWidth;
         private static int _baseHeight;
 
-        // 喝完/收到饮剂的单位，在头顶显示 (TДT)，持续到本场战斗结束。
-        private static readonly HashSet<int> KaomojiUnits = new HashSet<int>();
+        // 喝完/收到饮剂的单位，在头顶显示 (TДT) 1.5 秒。
+        private const float KaomojiSeconds = 1.5f;
+        private static readonly Dictionary<int, float> KaomojiUntil = new Dictionary<int, float>();
         internal static GameItem PendingItem;
         internal static bool PendingApplied;
 
         internal static void Reset()
         {
-            KaomojiUnits.Clear();
+            KaomojiUntil.Clear();
             PendingItem = null;
             PendingApplied = false;
         }
 
         internal static void MarkKaomoji(int unitId)
         {
-            if (KaomojiUnits.Add(unitId))
-                ModEntry.Log("蜜汁饮剂：单位 " + unitId + " 头顶出现 (TДT)。");
+            KaomojiUntil[unitId] = Time.unscaledTime + KaomojiSeconds;
+            ModEntry.Log("蜜汁饮剂：单位 " + unitId + " 头顶出现 (TДT) 1.5 秒。");
+        }
+
+        private static bool IsKaomojiActive(int unitId)
+        {
+            float until;
+            if (!KaomojiUntil.TryGetValue(unitId, out until))
+                return false;
+            if (Time.unscaledTime >= until)
+            {
+                KaomojiUntil.Remove(unitId);
+                return false;
+            }
+            return true;
         }
 
         // ---------- 技能施放 ----------
@@ -397,7 +411,7 @@ namespace NightRunCharacterSkills
 
         internal static void Draw(RectTransform layer, Battle battle, float originX, float originY, float cell)
         {
-            if (layer == null || battle == null || cell <= 0f || KaomojiUnits.Count == 0)
+            if (layer == null || battle == null || cell <= 0f || KaomojiUntil.Count == 0)
                 return;
             DrawUnit(layer, battle.Player, originX, originY, cell);
             foreach (Unit unit in battle.Units)
@@ -410,7 +424,7 @@ namespace NightRunCharacterSkills
 
         private static void DrawUnit(RectTransform layer, Unit unit, float originX, float originY, float cell)
         {
-            if (unit == null || !KaomojiUnits.Contains(unit.Id) || BurnEffects.Incapacitated(unit))
+            if (unit == null || !IsKaomojiActive(unit.Id) || BurnEffects.Incapacitated(unit))
                 return;
 
             const float iconSize = 18f;
