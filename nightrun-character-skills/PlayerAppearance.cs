@@ -218,12 +218,12 @@ namespace NightRunCharacterSkills
                 if (!CharacterState.UseCustomLook)
                     return false;
 
-                // 开启「启用自己外观」后直接画原生外观（默认或自定义都算），不额外判断是否改过外观。
+                // 仅当玩家把原生外观改成非默认（改部件/颜色或上传图片）且开关开启时才替换。
                 // Looks / LookChoice / LookToken 等在运行时是 internal，全部反射读取。
                 if (!EnsureLookReflection())
                     return false;
                 object look = _lookCurrentProperty.GetValue(null);
-                if (look == null)
+                if (look == null || IsDefaultLook(look))
                     return false;
 
                 object token = _tokenForMethod.Invoke(null, new object[] { u.Hands, _handItem, false });
@@ -245,6 +245,19 @@ namespace NightRunCharacterSkills
                 ModEntry.Log("绘制自定义外观失败：" + ex.Message);
                 return false;
             }
+        }
+
+        private static bool IsDefaultLook(object look)
+        {
+            string mode = (string)_lookModeField.GetValue(look);
+            string body = (string)_lookBodyField.GetValue(look);
+            int skin = (int)_lookSkinField.GetValue(look);
+            string hair = (string)_lookHairField.GetValue(look);
+            int hairColor = (int)_lookHairColorField.GetValue(look);
+            int shirt = (int)_lookShirtField.GetValue(look);
+            int pants = (int)_lookPantsField.GetValue(look);
+            return mode != "upload" && body == "m" && skin == 0 && hair == "0"
+                && hairColor == 0 && shirt == 0 && pants == 1;
         }
     }
 }
