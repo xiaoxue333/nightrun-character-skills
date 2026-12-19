@@ -101,6 +101,7 @@ namespace NightRunCharacterSkills
         private static ActiveSkillDefinition _elixirSkill;
         private static int _elixirMoveBonus;
         private static bool _elixirReturnGranted;
+        private static int _elixirNextKind; // 0 毒 → 1 火 → 2 冰 循环
         private static MethodInfo _reopenMethod;
 
         internal static bool AimPending => _aimPending;
@@ -117,6 +118,7 @@ namespace NightRunCharacterSkills
             _elixirSkill = null;
             _elixirMoveBonus = 0;
             _elixirReturnGranted = false;
+            _elixirNextKind = 0;
         }
 
         // ---------- 选向与投掷 ----------
@@ -210,7 +212,7 @@ namespace NightRunCharacterSkills
             }
         }
 
-        // ---------- 元素药剂：三瓶自动索敌、弹跳与弹回 ----------
+        // ---------- 元素药剂：单瓶循环投掷（毒→火→冰）、弹跳与弹回 ----------
 
         internal static bool TryCastElementElixir(Battle battle, ActiveSkillDefinition skill)
         {
@@ -218,58 +220,53 @@ namespace NightRunCharacterSkills
                 return false;
 
             Unit player = battle.Player;
-            List<Unit> enemies = new List<Unit>();
+            Unit target = null;
+            int bestDist = int.MaxValue;
             foreach (Unit unit in battle.Units)
             {
-                if (unit != null && !unit.IsAlly && !BurnEffects.Incapacitated(unit))
-                    enemies.Add(unit);
+                if (unit == null || unit.IsAlly || BurnEffects.Incapacitated(unit))
+                    continue;
+                int dx = unit.Pos.X - player.Pos.X;
+                int dy = unit.Pos.Y - player.Pos.Y;
+                int dist = dx * dx + dy * dy;
+                if (dist < bestDist || (dist == bestDist && target != null && unit.Id < target.Id))
+                {
+                    bestDist = dist;
+                    target = unit;
+                }
             }
-            if (enemies.Count == 0)
+            if (target == null)
             {
                 ModEntry.Log("元素药剂：没有可投掷目标。");
                 return false;
             }
 
             Pos origin = player.Pos;
-            enemies.Sort((a, b) =>
+            ElixirKind kind = (ElixirKind)(_elixirNextKind % 3);
+            float dx2 = target.Pos.X - origin.X;
+            float dy2 = target.Pos.Y - origin.Y;
+            float distance = Mathf.Sqrt(dx2 * dx2 + dy2 * dy2);
+            float duration = Mathf.Clamp(distance / ElixirSpeedCells, ElixirMinFlight, ElixirMaxFlight);
+            ElixirBottle bottle = new ElixirBottle
             {
-                int da = (a.Pos.X - origin.X) * (a.Pos.X - origin.X) + (a.Pos.Y - origin.Y) * (a.Pos.Y - origin.Y);
-                int db = (b.Pos.X - origin.X) * (b.Pos.X - origin.X) + (b.Pos.Y - origin.Y) * (b.Pos.Y - origin.Y);
-                if (da != db)
-                    return da.CompareTo(db);
-                return a.Id.CompareTo(b.Id);
-            });
+                Kind = kind,
+                From = origin,
+                To = target.Pos,
+                TargetId = target.Id,
+                StartTime = Time.unscaledTime,
+                Duration = duration,
+                ArcHeight = Mathf.Clamp(distance * 0.24f, 0.7f, 2.4f)
+            };
+            Elixirs.Add(bottle);
+            ModEntry.Log("元素药剂：投出" + ElixirName(kind) + "瓶 → 单位 " + target.Id
+                + "（" + target.Pos + "），飞行 " + duration.ToString("0.00") + " 秒。");
 
-            ElixirKind[] kinds = { ElixirKind.Poison, ElixirKind.Fire, ElixirKind.Ice };
-            float now = Time.unscaledTime;
-            for (int i = 0; i < kinds.Length; i++)
-            {
-                Unit target = enemies[i % enemies.Count];
-                float dx = target.Pos.X - origin.X;
-                float dy = target.Pos.Y - origin.Y;
-                float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                float duration = Mathf.Clamp(dist / ElixirSpeedCells, ElixirMinFlight, ElixirMaxFlight);
-                ElixirBottle bottle = new ElixirBottle
-                {
-                    Kind = kinds[i],
-                    From = origin,
-                    To = target.Pos,
-                    TargetId = target.Id,
-                    StartTime = now,
-                    Duration = duration,
-                    ArcHeight = Mathf.Clamp(dist * 0.24f, 0.7f, 2.4f)
-                };
-                Elixirs.Add(bottle);
-                ModEntry.Log("元素药剂：投出" + ElixirName(kinds[i]) + "瓶 → 单位 " + target.Id
-                    + "（" + target.Pos + "），飞行 " + duration.ToString("0.00") + " 秒。");
-            }
-
-            Unit first = enemies[0];
-            Pos aim = new Pos(first.Pos.X, first.Pos.Y);
+            Pos aim = new Pos(target.Pos.X, target.Pos.Y);
             player.Facing = DirUtil.Toward(player.Pos, aim, player.Facing);
 
             _elixirSkill = skill;
             _elixirReturnGranted = false;
+            _elixirNextKind = (_elixirNextKind + 1) % 3;
             PlayElixirThrowSound();
             RogueSkills.ConsumeCharge(skill);
             ModHelper.Delay(ModEntry.ModId, 0.02f, RefreshBattleView);
