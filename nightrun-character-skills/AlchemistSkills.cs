@@ -282,12 +282,16 @@ namespace NightRunCharacterSkills
                 Poll(battle);
             if (Circles.Count == 0 && Statuses.Count == 0)
                 return;
+            bool dealt = false;
             for (int step = 0; step < amount; step++)
-                TickOneAp(battle);
+                dealt |= TickOneAp(battle);
+            if (dealt)
+                RogueSkills.RequestPlaybackFlush();
         }
 
-        private static void TickOneAp(Battle battle)
+        private static bool TickOneAp(Battle battle)
         {
+            bool dealt = false;
             foreach (Unit unit in battle.Units)
             {
                 if (unit == null || unit.IsAlly || BurnEffects.Incapacitated(unit))
@@ -302,12 +306,12 @@ namespace NightRunCharacterSkills
                     {
                         if (BurnEffects.Incapacitated(unit))
                             break;
-                        TickInCircle(unit, ref st);
+                        dealt |= TickInCircle(battle, unit, ref st);
                     }
                 }
                 else if (st != null)
                 {
-                    TickOutside(unit, st);
+                    dealt |= TickOutside(battle, unit, st);
                 }
             }
 
@@ -324,9 +328,39 @@ namespace NightRunCharacterSkills
             }
 
             CleanupStatuses(battle);
+            return dealt;
         }
 
-        private static void TickInCircle(Unit unit, ref PoisonStatus st)
+        private static MethodInfo _hurtMethod;
+
+        // 即时伤害：直接走原版 Battle.Hurt（不进护甲减免，按固定 3/4/5 扣血，死亡与飘字走原生事件）。
+        private static void DealDamage(Battle battle, Unit unit, int amount)
+        {
+            if (battle == null || unit == null || amount <= 0 || BurnEffects.Incapacitated(unit))
+                return;
+            try
+            {
+                if (_hurtMethod == null)
+                    _hurtMethod = typeof(Battle).GetMethod("Hurt", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_hurtMethod != null)
+                {
+                    object[] args =
+                    {
+                        unit, amount, WeaponClass.Blade, false, 0, false, -1, false, true, default(ArmorStrike)
+                    };
+                    _hurtMethod.Invoke(battle, args);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("毒伤即时结算失败：" + ex.Message);
+            }
+            // 兜底：退回回合末流血通道，至少伤害不丢。
+            BurnEffects.AddPending(unit.Id, amount);
+        }
+
+        private static bool TickInCircle(Battle battle, Unit unit, ref PoisonStatus st)
         {
             if (st == null)
             {
@@ -340,12 +374,12 @@ namespace NightRunCharacterSkills
 
             int tier = Mathf.Clamp(st.Tier, 1, MaxTier);
             int dmg = TierDamage[tier];
-            BurnEffects.AddPending(unit.Id, dmg);
+            DealDamage(battle, unit, dmg);
             ModEntry.Log("毒圈跳伤：单位 " + unit.Id + "，第 " + tier + " 层，"
                 + dmg + " 点（先掉血再升级）。");
 
             if (BurnEffects.Incapacitated(unit))
-                return;
+                return true;
 
             if (st.Tier < MaxTier)
             {
@@ -355,15 +389,18 @@ namespace NightRunCharacterSkills
             }
             st.ApLeft = PoisonDurationAp;
             st.SlowApLeft = SlowDurationAp;
+            return true;
         }
 
-        private static void TickOutside(Unit unit, PoisonStatus st)
+        private static bool TickOutside(Battle battle, Unit unit, PoisonStatus st)
         {
+            bool dealt = false;
             if (st.Tier > 0 && st.ApLeft > 0)
             {
                 int tier = Mathf.Clamp(st.Tier, 1, MaxTier);
                 int dmg = TierDamage[tier];
-                BurnEffects.AddPending(unit.Id, dmg);
+                DealDamage(battle, unit, dmg);
+                dealt = true;
                 st.ApLeft -= 1;
                 ModEntry.Log("中毒跳伤（圈外）：单位 " + unit.Id + "，第 " + tier + " 层，"
                     + dmg + " 点，剩余 " + st.ApLeft + " AP。");
@@ -376,6 +413,7 @@ namespace NightRunCharacterSkills
 
             if (st.SlowApLeft > 0)
                 st.SlowApLeft -= 1;
+            return dealt;
         }
 
         // 紫毒敌人每 AP 尝试把绿毒传给周围 8 格内尚未中毒的其他敌人；不会传给玩家或队友。
