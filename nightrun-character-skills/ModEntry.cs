@@ -47,10 +47,29 @@ namespace NightRunCharacterSkills
         }
     }
 
-    [HarmonyPatch("NightRun.RunSession", "OpenLook")]
-    internal static class OpenCharacterWindowPatch
+    // 保留原生「外观」按钮（RunSession.OpenLook 不再拦截）；另在目标板追加「角色」入口。
+    [HarmonyPatch("NightRun.RunSession", "BoardExtras")]
+    internal static class BoardExtrasCharacterPatch
     {
-        private static bool Prefix()
+        private static void Postfix(NightRun.BoardSide side)
+        {
+            try
+            {
+                if (side == null)
+                    return;
+                NightRun.BoardItem item = NightRun.BoardItem.Btn("角色", OpenCharacterWindow, "选择角色与主动技能");
+                if (side.Blocks.Count > 0)
+                    side.Blocks[0].Add(item);
+                else
+                    side.Blocks.Add(new NightRun.BoardBlock("角色").Add(item));
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("添加角色按钮失败：" + ex);
+            }
+        }
+
+        private static void OpenCharacterWindow()
         {
             try
             {
@@ -61,19 +80,6 @@ namespace NightRunCharacterSkills
                 ModEntry.Log("打开角色窗口失败：" + ex);
                 CharacterWindow.Close();
             }
-            return false;
-        }
-    }
-
-    [HarmonyPatch("NightRun.Rules.Loc", "T")]
-    internal static class ReplaceLookLabelPatch
-    {
-        private static void Postfix(string key, ref string __result)
-        {
-            if (key == "nightrun.look.open")
-                __result = "角色";
-            else if (key == "nightrun.look.open_tip")
-                __result = "选择角色与主动技能";
         }
     }
 }

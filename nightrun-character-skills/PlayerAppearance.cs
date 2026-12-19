@@ -1,5 +1,7 @@
 using System;
+using System.Reflection;
 using HarmonyLib;
+using NightRun;
 using NightRun.Rules;
 using UnityEngine;
 using UnityEngine.UI;
@@ -65,6 +67,13 @@ namespace NightRunCharacterSkills
 
             try
             {
+                // 原生「外观」自定义皮肤：玩家改过外观后，局内优先画原生外观棋子（所有角色通用）。
+                if (TryDrawCustomLook(layer, u, px, py, flip, ____cell))
+                {
+                    __result = true;
+                    return false;
+                }
+
                 CharacterState.EnsureLoaded();
                 CharacterDefinition character = CharacterState.SelectedCharacter;
                 if (string.IsNullOrEmpty(character.PreviewKey))
@@ -140,6 +149,56 @@ namespace NightRunCharacterSkills
                 ModEntry.Log("替换局内角色外观失败：" + ex.Message);
                 return true;
             }
+        }
+
+        private static MethodInfo _handItemMethod;
+        private static Func<int, GameItem> _handItem;
+        private static FieldInfo _ambientField;
+        private static FieldInfo _spriteBalanceField;
+        private static MethodInfo _drawTokenMethod;
+
+        private static bool TryDrawCustomLook(RectTransform layer, Unit u, float px, float py, bool flip, float cell)
+        {
+            try
+            {
+                NightRun.LookChoice look = NightRun.Looks.Current;
+                if (look == null || IsDefaultLook(look))
+                    return false;
+
+                // HandItem / Ambient / SpriteBalance / DrawToken 在运行时是 internal，需反射调用。
+                if (_handItemMethod == null)
+                    _handItemMethod = typeof(RunSession).GetMethod("HandItem", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_handItem == null && _handItemMethod != null)
+                    _handItem = (Func<int, GameItem>)Delegate.CreateDelegate(typeof(Func<int, GameItem>), _handItemMethod);
+                if (_ambientField == null)
+                    _ambientField = typeof(BattleView).GetField("Ambient", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_spriteBalanceField == null)
+                    _spriteBalanceField = typeof(BattleView).GetField("SpriteBalance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_drawTokenMethod == null)
+                    _drawTokenMethod = typeof(LookWindow).GetMethod("DrawToken", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_handItem == null || _ambientField == null || _spriteBalanceField == null || _drawTokenMethod == null)
+                    return false;
+
+                NightRun.LookToken token = NightRun.Looks.TokenFor(u.Hands, _handItem, false);
+                if (token == null || token.Sprite == null)
+                    return false;
+                Color ambient = (Color)_ambientField.GetValue(null);
+                Color balance = (Color)_spriteBalanceField.GetValue(null);
+                Color tint = token.Made ? (balance * ambient) : ambient;
+                _drawTokenMethod.Invoke(null, new object[] { layer, token, px, py, cell, flip, tint });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("绘制自定义外观失败：" + ex.Message);
+                return false;
+            }
+        }
+
+        private static bool IsDefaultLook(NightRun.LookChoice look)
+        {
+            return look.Mode != "upload" && look.Body == "m" && look.Skin == 0 && look.Hair == "0"
+                && look.HairColor == 0 && look.Shirt == 0 && look.Pants == 1;
         }
     }
 }
