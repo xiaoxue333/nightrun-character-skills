@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using HarmonyLib;
 using NightRun.Rules;
 using UnityEngine;
@@ -34,7 +33,6 @@ namespace NightRunCharacterSkills
         private static Color32[] _basePixels;
         private static int _baseWidth;
         private static int _baseHeight;
-        private static MethodInfo _placeOnGround;
 
         // ---------- 技能施放 ----------
 
@@ -115,29 +113,17 @@ namespace NightRunCharacterSkills
             return item;
         }
 
-        // NightRun.GameBridge 在运行时是 internal 类型，必须反射调用，不能直接引用。
+        // 走 ModHelper 公开 API 放到地面，避免直接引用运行时 internal 的 GameBridge。
         private static bool PlaceOnGround(GameItem item)
         {
             try
             {
-                if (_placeOnGround == null)
-                {
-                    Type bridge = Type.GetType("NightRun.GameBridge, NightRun") ?? AccessTools.TypeByName("NightRun.GameBridge");
-                    if (bridge != null)
-                        _placeOnGround = bridge.GetMethod("PlaceOnGround", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                }
-                if (_placeOnGround == null)
-                {
-                    ModEntry.Log("蜜汁饮剂：找不到 GameBridge.PlaceOnGround。");
-                    return false;
-                }
-                object result = _placeOnGround.Invoke(null, new object[] { item });
-                return result is bool placed && placed;
+                ModHelper.MoveItemToAfterhours(item);
+                return item.parentInventory != null;
             }
             catch (Exception ex)
             {
-                Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
-                ModEntry.Log("蜜汁饮剂：放置地面失败：" + inner.Message);
+                ModEntry.Log("蜜汁饮剂：放置地面失败：" + ex.Message);
                 return false;
             }
         }
