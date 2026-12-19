@@ -300,6 +300,51 @@ namespace NightRunCharacterSkills
                 }
             }
 
+            // 地面物品图标按 2×2 占格左上角对齐绘制，而精灵显示尺寸小于 32×32 占格，
+            // 且原图瓶身顶部没有透明留白，会整体显得偏左偏上。这里把瓶身内容在贴图画布内
+            // 平移，使其映射到 2×2 占格正中。
+            int minX = width, minY = height, maxX = -1, maxY = -1;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    if (GetTop(pixels, width, height, x, y).a == 0)
+                        continue;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+            if (maxX >= minX)
+            {
+                const float footprintPixels = 32f; // 2×2 格，每格 16 像素
+                float displayScale = 100f / SpritePpu;
+                float desiredCenter = footprintPixels * 0.5f / displayScale;
+                float centerX = (minX + maxX + 1) * 0.5f;
+                float centerY = (minY + maxY + 1) * 0.5f;
+                int shiftX = Mathf.RoundToInt(desiredCenter - centerX);
+                int shiftY = Mathf.RoundToInt(desiredCenter - centerY);
+                if (shiftX != 0 || shiftY != 0)
+                {
+                    Color32[] shifted = new Color32[pixels.Length];
+                    for (int y = 0; y < height; y++)
+                    {
+                        int ny = y + shiftY;
+                        if (ny < 0 || ny >= height)
+                            continue;
+                        for (int x = 0; x < width; x++)
+                        {
+                            int nx = x + shiftX;
+                            if (nx < 0 || nx >= width)
+                                continue;
+                            SetTop(shifted, width, height, nx, ny, GetTop(pixels, width, height, x, y));
+                        }
+                    }
+                    pixels = shifted;
+                }
+            }
+
             Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
             texture.filterMode = FilterMode.Point;
             texture.wrapMode = TextureWrapMode.Clamp;
