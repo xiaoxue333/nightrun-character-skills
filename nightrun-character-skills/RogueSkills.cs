@@ -281,14 +281,19 @@ namespace NightRunCharacterSkills
             ModEntry.Log(skill.Name + " 恢复使用次数，当前 " + have + "/" + skill.Charges + "。");
         }
 
-        // 消耗 1 次充能（元素药剂等由技能内部结算的技能使用）。
+        // 消耗充能（元素药剂等由技能内部结算的技能使用）。
         internal static void ConsumeCharge(ActiveSkillDefinition skill)
         {
-            if (skill == null || skill.Charges <= 0)
+            ConsumeCharges(skill, 1);
+        }
+
+        internal static void ConsumeCharges(ActiveSkillDefinition skill, int count)
+        {
+            if (skill == null || skill.Charges <= 0 || count <= 0)
                 return;
-            int left = Math.Max(0, ChargesRemaining(skill) - 1);
+            int left = Math.Max(0, ChargesRemaining(skill) - count);
             Charges[skill.Id] = left;
-            ModEntry.Log("消耗次数：" + skill.Name + "，剩余 " + left + "/" + skill.Charges + "。");
+            ModEntry.Log("消耗次数：" + skill.Name + " ×" + count + "，剩余 " + left + "/" + skill.Charges + "。");
         }
 
         // 返还 1 AP 充能冷却：直接推进充能进度（未满充能时生效）。

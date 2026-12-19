@@ -159,7 +159,7 @@ namespace NightRunCharacterSkills
                     "nrcs_skill_alchemist_skill1", 0, 4, 0, 0, true),
                 new ActiveSkillDefinition(
                     "alchemist_skill2", "元素药剂",
-                    "依次投毒/火/冰瓶（每次耗1充能），命中最近敌人爆炸生成元素圈与异常；命中异常可弹跳2次（7×7），均中异常则弹回，下次移动+2并返还1AP冷却。不耗AP，可存3次，每5AP回1次。",
+                    "按充能一次投1~3瓶（每瓶耗1充能），顺序毒/火/冰；命中最近敌人爆炸生成元素圈与异常，命中异常可弹跳2次（7×7），均中异常则弹回，下次移动+2并返还1AP冷却。不耗AP，可存3次，每5AP回1次。",
                     "nrcs_skill_alchemist_skill2", 0, 0, 0, 3, true, 5),
                 new ActiveSkillDefinition("alchemist_skill3", "蜜汁饮剂", "占位技能，机制尚未设定。", "nrcs_skill_alchemist_skill3"))
             {
