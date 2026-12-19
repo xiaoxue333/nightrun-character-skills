@@ -126,6 +126,10 @@ namespace NightRunCharacterSkills
         private static readonly IconSpec IconFreeze = new IconSpec { Key = "nrcs_status_freeze", Color = new Color(0.5f, 0.9f, 1f), Glyph = "冰" };
         private static readonly IconSpec IconStun = new IconSpec { Key = "nrcs_status_stun", Color = new Color(1f, 0.85f, 0.2f), Glyph = "晕" };
         private static readonly IconSpec IconShock = new IconSpec { Key = "nrcs_status_shock", Color = new Color(0.2f, 0.9f, 0.95f), Glyph = "电" };
+        // 炼金术士毒气炸弹的绿/蓝/紫毒图标（独立状态，不复用上面的混沌中毒）。
+        private static readonly IconSpec IconAlchPoison1 = new IconSpec { Key = "nrcs_alch_poison_1", Color = new Color(0.35f, 0.85f, 0.3f), Glyph = "绿" };
+        private static readonly IconSpec IconAlchPoison2 = new IconSpec { Key = "nrcs_alch_poison_2", Color = new Color(0.35f, 0.6f, 0.95f), Glyph = "蓝" };
+        private static readonly IconSpec IconAlchPoison3 = new IconSpec { Key = "nrcs_alch_poison_3", Color = new Color(0.7f, 0.35f, 0.9f), Glyph = "紫" };
 
         private sealed class WaveFx
         {
@@ -850,6 +854,7 @@ namespace NightRunCharacterSkills
             RogueSkills.DrawGroundBlade(layer, battle, originX, originY, cell);
             RogueSkills.DrawIaiSlash(layer, battle, originX, originY, cell);
             AssassinSkills.Draw(layer, battle, originX, originY, cell);
+            AlchemistSkills.Draw(layer, battle, originX, originY, cell);
             if (battle != null)
                 DrawStatusIcons(layer, battle, originX, originY, cell);
             DrawArcs(layer, originX, originY, cell);
@@ -1057,17 +1062,21 @@ namespace NightRunCharacterSkills
                 list.Add(IconBurn);
 
             UnitStatus status;
-            if (!Statuses.TryGetValue(id, out status))
-                return list;
+            if (Statuses.TryGetValue(id, out status))
+            {
+                if (status.PoisonSecondsLeft > 0f)
+                    list.Add(IconPoison);
+                if (status.FreezeRoundsLeft > 0)
+                    list.Add(IconFreeze);
+                if (status.StunRoundsLeft > 0)
+                    list.Add(IconStun);
+                if (status.ShockApLeft > 0)
+                    list.Add(IconShock);
+            }
 
-            if (status.PoisonSecondsLeft > 0f)
-                list.Add(IconPoison);
-            if (status.FreezeRoundsLeft > 0)
-                list.Add(IconFreeze);
-            if (status.StunRoundsLeft > 0)
-                list.Add(IconStun);
-            if (status.ShockApLeft > 0)
-                list.Add(IconShock);
+            int alchTier = AlchemistSkills.PoisonTierOf(id);
+            if (alchTier >= 1)
+                list.Add(alchTier >= 3 ? IconAlchPoison3 : alchTier == 2 ? IconAlchPoison2 : IconAlchPoison1);
             return list;
         }
 
@@ -1240,7 +1249,7 @@ namespace NightRunCharacterSkills
         {
             if (u == null || u.IsAlly || __result <= 0)
                 return;
-            if (!StatusEffects.IsSlowed(u.Id))
+            if (!StatusEffects.IsSlowed(u.Id) && !AlchemistSkills.IsSlowed(u.Id))
                 return;
             __result = Math.Max(1, (int)Math.Floor(__result * 0.2f));
         }

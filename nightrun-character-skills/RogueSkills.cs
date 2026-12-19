@@ -335,6 +335,19 @@ namespace NightRunCharacterSkills
                     AssassinSkills.Arm(skill);
                     ok = true;
                     break;
+                case "alchemist_skill1":
+                    if (AlchemistSkills.AimPending)
+                    {
+                        AlchemistSkills.CancelAim();
+                        ok = false;
+                    }
+                    else
+                    {
+                        AlchemistSkills.ArmAim(skill);
+                        deferred = true;
+                        ok = true;
+                    }
+                    break;
                 default:
                     ok = false;
                     break;
@@ -2242,6 +2255,18 @@ namespace NightRunCharacterSkills
             if (battle == null || battle.Player == null)
                 return true;
 
+            if (AlchemistSkills.AimPending)
+            {
+                if (right)
+                {
+                    AlchemistSkills.CancelAim();
+                    return false;
+                }
+
+                AlchemistSkills.TryThrow(battle, new Pos(x, y));
+                return false;
+            }
+
             if (RogueSkills.DashPending)
             {
                 if (right)
@@ -2298,6 +2323,8 @@ namespace NightRunCharacterSkills
         {
             if (RogueSkills.DashPending)
                 RogueSkills.CancelDash();
+            if (AlchemistSkills.AimPending)
+                AlchemistSkills.CancelAim();
 
             if (!RogueSkills.LandingPending)
                 return true;

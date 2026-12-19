@@ -75,6 +75,7 @@ namespace NightRunCharacterSkills
             BurnEffects.Reset();
             RogueSkills.Reset();
             AssassinSkills.Reset();
+            AlchemistSkills.Reset();
         }
 
         internal static bool TryActivate()
@@ -130,6 +131,7 @@ namespace NightRunCharacterSkills
             StatusEffects.OnPlayerApSpent(_battle, amount);
             RogueSkills.OnApSpent(amount);
             AssassinSkills.OnApSpent(amount);
+            AlchemistSkills.OnApSpent(amount);
 
             if (_activeId != null)
             {
@@ -308,8 +310,9 @@ namespace NightRunCharacterSkills
             int after = ____b.Player.AP;
             if (after < before)
             {
-                // 玩家做了别的动作（移动/攻击等）：取消落雷的预览状态。
+                // 玩家做了别的动作（移动/攻击等）：取消落雷的预览状态与毒气炸弹的选向。
                 RogueSkills.CancelThunderPreview();
+                AlchemistSkills.CancelAim();
                 SkillRuntime.OnPlayerApSpent(before - after);
             }
         }
