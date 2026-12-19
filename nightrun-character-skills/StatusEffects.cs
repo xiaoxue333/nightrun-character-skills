@@ -957,7 +957,10 @@ namespace NightRunCharacterSkills
             AssassinSkills.Draw(layer, battle, originX, originY, cell);
             AlchemistSkills.Draw(layer, battle, originX, originY, cell);
             if (battle != null)
+            {
                 DrawStatusIcons(layer, battle, originX, originY, cell);
+                HoneyBrew.Draw(layer, battle, originX, originY, cell);
+            }
             DrawArcs(layer, originX, originY, cell);
         }
 
@@ -1163,8 +1166,13 @@ namespace NightRunCharacterSkills
         private static FieldInfo _headStackField;
         private static MethodInfo _stackOfMethod;
 
+        internal static int IconCountOf(int id)
+        {
+            return IconsOf(id).Count;
+        }
+
         // 通过反射读取原版头顶行（护甲/血条/意图/原生状态）最上沿，避免直接引用内部成员。
-        private static float HeadTop(Unit unit, float px, float py, float cell)
+        internal static float HeadTop(Unit unit, float px, float py, float cell)
         {
             try
             {

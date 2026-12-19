@@ -76,6 +76,7 @@ namespace NightRunCharacterSkills
             RogueSkills.Reset();
             AssassinSkills.Reset();
             AlchemistSkills.Reset();
+            HoneyBrew.Reset();
         }
 
         internal static bool TryActivate()

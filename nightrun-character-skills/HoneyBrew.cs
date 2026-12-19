@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using NightRun.Rules;
+using TMPro;
 using UnityEngine;
 
 namespace NightRunCharacterSkills
@@ -52,6 +53,24 @@ namespace NightRunCharacterSkills
         private static Color32[] _basePixels;
         private static int _baseWidth;
         private static int _baseHeight;
+
+        // 喝完/收到饮剂的单位，在头顶显示 (TДT)，持续到本场战斗结束。
+        private static readonly HashSet<int> KaomojiUnits = new HashSet<int>();
+        internal static GameItem PendingItem;
+        internal static bool PendingApplied;
+
+        internal static void Reset()
+        {
+            KaomojiUnits.Clear();
+            PendingItem = null;
+            PendingApplied = false;
+        }
+
+        internal static void MarkKaomoji(int unitId)
+        {
+            if (KaomojiUnits.Add(unitId))
+                ModEntry.Log("蜜汁饮剂：单位 " + unitId + " 头顶出现 (TДT)。");
+        }
 
         // ---------- 技能施放 ----------
 
@@ -371,6 +390,91 @@ namespace NightRunCharacterSkills
                         fx.Unappetizing = true;
                         break;
                 }
+            }
+        }
+
+        // ---------- 头顶颜文字 ----------
+
+        internal static void Draw(RectTransform layer, Battle battle, float originX, float originY, float cell)
+        {
+            if (layer == null || battle == null || cell <= 0f || KaomojiUnits.Count == 0)
+                return;
+            DrawUnit(layer, battle.Player, originX, originY, cell);
+            foreach (Unit unit in battle.Units)
+            {
+                if (unit == null || ReferenceEquals(unit, battle.Player))
+                    continue;
+                DrawUnit(layer, unit, originX, originY, cell);
+            }
+        }
+
+        private static void DrawUnit(RectTransform layer, Unit unit, float originX, float originY, float cell)
+        {
+            if (unit == null || !KaomojiUnits.Contains(unit.Id) || BurnEffects.Incapacitated(unit))
+                return;
+
+            const float iconSize = 18f;
+            const float iconGap = 2f;
+            float px = originX + unit.Pos.X * cell;
+            float py = originY + unit.Pos.Y * cell;
+            float top = StatusEffects.HeadTop(unit, px, py, cell);
+            int iconCount = unit.IsAlly ? 0 : StatusEffects.IconCountOf(unit.Id);
+            float totalWidth = iconCount * iconSize + Math.Max(0, iconCount - 1) * iconGap;
+            float startX = px + (cell - totalWidth) / 2f;
+            float width = cell * 1.5f;
+            // 与状态图标同一高度；若已有 debuff 图标则紧挨其右侧，避免重叠。
+            float x = iconCount > 0 ? startX + totalWidth + 4f : px + (cell - width) / 2f;
+            float y = top - iconSize - 2f;
+            TextMeshProUGUI label = CharacterUi.Text(
+                layer, x, y, width, iconSize, 13f, TextAlignmentOptions.Center,
+                new Color(1f, 0.95f, 0.65f, 1f), "(TДT)");
+            label.gameObject.name = "nrcs_honey_kaomoji";
+            label.enableWordWrapping = false;
+            label.outlineWidth = 0.25f;
+            label.outlineColor = Color.black;
+        }
+    }
+
+    // 记录“双击的是蜜汁饮剂”，供战斗动作结算时判断是自己喝还是送给敌人。
+    [HarmonyPatch("NightRun.RunSession", "EatOrDrink")]
+    internal static class HoneyBrewEatOrDrinkPatch
+    {
+        private static void Prefix(GameItem item)
+        {
+            HoneyBrew.PendingApplied = false;
+            HoneyBrew.PendingItem = item != null && item.identifier == HoneyBrew.ItemId ? item : null;
+        }
+
+        private static void Postfix()
+        {
+            HoneyBrew.PendingItem = null;
+            HoneyBrew.PendingApplied = false;
+        }
+    }
+
+    // 自己喝（Eat）或给予敌人（Give）成功后，在对应角色头顶标记颜文字。
+    [HarmonyPatch("NightRun.Rules.Battle", "Apply")]
+    internal static class HoneyBrewConsumePatch
+    {
+        private static void Postfix(Battle __instance, BattleAction a, bool __result)
+        {
+            if (!__result || HoneyBrew.PendingItem == null || HoneyBrew.PendingApplied)
+                return;
+
+            if (a.Type == ActionType.Eat)
+            {
+                HoneyBrew.PendingApplied = true;
+                Unit actor = __instance.ActorOf(a);
+                Unit target = actor ?? __instance.Player;
+                if (target != null)
+                    HoneyBrew.MarkKaomoji(target.Id);
+            }
+            else if (a.Type == ActionType.Give)
+            {
+                HoneyBrew.PendingApplied = true;
+                Unit target = __instance.Find(a.TargetId);
+                if (target != null)
+                    HoneyBrew.MarkKaomoji(target.Id);
             }
         }
     }
