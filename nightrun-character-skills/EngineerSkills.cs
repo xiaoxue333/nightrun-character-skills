@@ -89,6 +89,8 @@ namespace NightRunCharacterSkills
         private static readonly List<Missile> Missiles = new List<Missile>();
         private static long _nextSequence;
         private static int _meleeDepth;
+        private static float _lastHitSoundAt = -10f;
+        private static float _lastExplosionSoundAt = -10f;
 
         // Battle.Incoming / EnemyPelletDamage 为 internal，直接调用会 MethodAccessException，必须反射。
         private static readonly MethodInfo IncomingMethod = typeof(Battle).GetMethod(
@@ -140,6 +142,27 @@ namespace NightRunCharacterSkills
             Missiles.Clear();
             _meleeDepth = 0;
             _nextSequence = 0;
+            _lastHitSoundAt = -10f;
+            _lastExplosionSoundAt = -10f;
+        }
+
+        // 子弹命中：用户提供音频.mp4 第二段（3.56–5.75s）裁出的单发周期 fx_eng_hit.wav，0.04 秒防叠音。
+        // 放技能音效待用户单独录制后接入。
+        private static void PlayBulletHitSound()
+        {
+            if (Time.unscaledTime - _lastHitSoundAt < 0.04f)
+                return;
+            _lastHitSoundAt = Time.unscaledTime;
+            ModHelper.PlaySound(ModEntry.ModId, "fx_eng_hit");
+        }
+
+        // 导弹爆炸复用本模组炼金术士元素药剂的命中爆炸音 fx_elixir_burst，0.05 秒防叠音。
+        private static void PlayMissileExplosionSound()
+        {
+            if (Time.unscaledTime - _lastExplosionSoundAt < 0.05f)
+                return;
+            _lastExplosionSoundAt = Time.unscaledTime;
+            ModHelper.PlaySound(ModEntry.ModId, "fx_elixir_burst");
         }
 
         // ---------- 释放与放置 ----------
@@ -431,6 +454,7 @@ namespace NightRunCharacterSkills
                     if (hit != null && !hit.IsAlly && !BurnEffects.Incapacitated(hit))
                     {
                         RogueSkills.DirectHit(battle, hit, BulletDamage);
+                        PlayBulletHitSound();
                         RogueSkills.RequestPlaybackFlush();
                         removed = true;
                         break;
@@ -514,6 +538,7 @@ namespace NightRunCharacterSkills
         private static void ExplodeMissile(Battle battle, Pos center)
         {
             BurnEffects.SpawnExplosion(center, 1.6f);
+            PlayMissileExplosionSound();
             bool hitAny = false;
             List<Unit> snapshot = new List<Unit>(battle.Units);
             for (int i = 0; i < snapshot.Count; i++)
