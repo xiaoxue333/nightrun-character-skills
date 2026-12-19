@@ -12,6 +12,8 @@ namespace NightRunCharacterSkills
         public void Init(ModManifest manifest)
         {
             _log = new ModLog(manifest);
+            // 注册三技能「蜜汁饮剂」生成的炼金药剂物品。
+            ModHook.OnModItemDirectoryInit += dir => dir.Add(HoneyBrew.ItemId, HoneyBrew.CreateBaseItem);
             Log("角色技能框架已初始化。");
         }
 

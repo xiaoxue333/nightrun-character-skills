@@ -378,6 +378,10 @@ namespace NightRunCharacterSkills
                     ok = AlchemistSkills.TryCastElementElixir(battle, skill);
                     deferred = true;
                     break;
+                case "alchemist_skill3":
+                    ok = HoneyBrew.TryCast(battle, skill);
+                    deferred = true;
+                    break;
                 default:
                     ok = false;
                     break;

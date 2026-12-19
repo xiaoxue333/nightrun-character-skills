@@ -197,7 +197,7 @@ namespace NightRunCharacterSkills
             return true;
         }
 
-        private static void RefreshBattleView()
+        internal static void RefreshBattleView()
         {
             try
             {
