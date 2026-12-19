@@ -61,7 +61,6 @@ namespace NightRunCharacterSkills
             public bool Returning;
             public bool SoundPlayed;
             public bool AllBounceAbnormal = true;
-            public readonly HashSet<int> HitIds = new HashSet<int>();
         }
 
         private static readonly Pos[] Dir8 =
@@ -317,18 +316,18 @@ namespace NightRunCharacterSkills
                     continue;
                 }
 
-                bool wasAbnormal = StatusEffects.IsAbnormal(target);
-                if (bottle.BouncesDone > 0 && !wasAbnormal)
-                    bottle.AllBounceAbnormal = false;
-
+                // 先命中并施加元素异常，再判断目标此刻是否处于异常状态：
+                // 即使目标原本健康，命中后的灼烧/中毒/冰冻也会让它进入异常状态，从而触发弹跳。
                 StatusEffects.ApplyElementElixir(battle, target, (int)bottle.Kind, ElixirBaseDamage);
                 RogueSkills.RequestPlaybackFlush();
-                bottle.HitIds.Add(target.Id);
+                bool abnormalNow = StatusEffects.IsAbnormal(target);
+                if (bottle.BouncesDone > 0 && !abnormalNow)
+                    bottle.AllBounceAbnormal = false;
 
                 bool bounced = false;
-                if (wasAbnormal && bottle.BouncesDone < ElixirBouncesMax)
+                if (abnormalNow && bottle.BouncesDone < ElixirBouncesMax)
                 {
-                    Unit next = FindElixirBounceTarget(battle, target.Pos, bottle.HitIds);
+                    Unit next = FindElixirBounceTarget(battle, target.Pos, target.Id);
                     if (next != null)
                     {
                         bottle.BouncesDone++;
@@ -372,8 +371,8 @@ namespace NightRunCharacterSkills
             }
         }
 
-        // 以当前命中敌人为中心的 7×7 内，找最近的、本次瓶子尚未命中过的其他敌人。
-        private static Unit FindElixirBounceTarget(Battle battle, Pos center, HashSet<int> hitIds)
+        // 以当前命中敌人为中心的 7×7 内，找最近的另一名敌人（只排除当前目标，允许 A→B→A 往返弹跳）。
+        private static Unit FindElixirBounceTarget(Battle battle, Pos center, int excludeId)
         {
             Unit best = null;
             int bestDist = int.MaxValue;
@@ -381,7 +380,7 @@ namespace NightRunCharacterSkills
             {
                 if (unit == null || unit.IsAlly || BurnEffects.Incapacitated(unit))
                     continue;
-                if (hitIds.Contains(unit.Id))
+                if (unit.Id == excludeId)
                     continue;
                 int dx = Math.Abs(unit.Pos.X - center.X);
                 int dy = Math.Abs(unit.Pos.Y - center.Y);

@@ -68,6 +68,7 @@ namespace NightRunCharacterSkills
             public float SecondsLeft;
             public float TickAccum;
             public int Damage;
+            public bool Immediate; // 元素药剂生成的圈：伤害即时结算，不走回合末通道
         }
 
         private sealed class UnitStatus
@@ -75,6 +76,7 @@ namespace NightRunCharacterSkills
             public float PoisonSecondsLeft;
             public float PoisonAccum;
             public int PoisonDamage;
+            public bool PoisonImmediate;
             public int ShockApLeft;
             public int ShockStacks;
             public int ShockChainsThisRound;
@@ -227,28 +229,31 @@ namespace NightRunCharacterSkills
         }
 
         // 炼金术士「元素药剂」：命中后爆炸并生成对应元素圈，异常状态与混沌打击同款。
-        // kind：0 毒、1 火、2 冰；baseDmg 为落地基础攻击力。
+        // kind：0 毒、1 火、2 冰；baseDmg 为落地基础攻击力，命中伤害与圈伤害都即时结算。
         internal static void ApplyElementElixir(Battle battle, Unit target, int kind, int baseDmg)
         {
             if (battle == null || target == null || target.IsAlly)
                 return;
 
+            // 落地爆炸的基础伤害：三种元素瓶都立即对命中目标结算。
+            RogueSkills.DirectHit(battle, target, baseDmg);
+            RogueSkills.RequestPlaybackFlush();
+
             switch (kind)
             {
                 case 0:
                     BurnEffects.SpawnExplosion(target.Pos, 1.4f);
-                    SpawnZone(battle, ZoneKind.Poison, target.Pos, baseDmg);
-                    ApplyPoison(target, baseDmg);
+                    SpawnZone(battle, ZoneKind.Poison, target.Pos, baseDmg, true);
+                    ApplyPoison(target, baseDmg, true);
                     break;
                 case 1:
-                    Explode(battle, target.Pos, baseDmg, 3.5f, 50);
-                    Explode(battle, target.Pos, baseDmg, 1.4f, 15);
-                    SpawnZone(battle, ZoneKind.Fire, target.Pos, baseDmg);
+                    BurnEffects.SpawnExplosion(target.Pos, 2.4f);
+                    SpawnZone(battle, ZoneKind.Fire, target.Pos, baseDmg, true);
                     BurnEffects.ApplyBurn(target, SkillExtraAttackPatch.CurrentWeapon);
                     break;
                 case 2:
                     BurnEffects.SpawnExplosion(target.Pos, 1.4f);
-                    SpawnZone(battle, ZoneKind.Ice, target.Pos, baseDmg);
+                    SpawnZone(battle, ZoneKind.Ice, target.Pos, baseDmg, true);
                     ApplyFreeze(battle, target);
                     break;
             }
@@ -419,7 +424,7 @@ namespace NightRunCharacterSkills
             return Mathf.Sqrt(dx * dx + dy * dy);
         }
 
-        private static void SpawnZone(Battle battle, ZoneKind kind, Pos center, int baseDmg)
+        private static void SpawnZone(Battle battle, ZoneKind kind, Pos center, int baseDmg, bool immediate = false)
         {
             if (Zones.Count >= MaxZones)
                 Zones.RemoveAt(0);
@@ -431,6 +436,7 @@ namespace NightRunCharacterSkills
                 Kind = kind,
                 Center = center,
                 Damage = dmg,
+                Immediate = immediate,
                 TickAccum = 0f,
                 SecondsLeft = kind == ZoneKind.Fire ? FireZoneSeconds : kind == ZoneKind.Poison ? PoisonZoneSeconds : IceZoneSeconds
             };
@@ -438,7 +444,10 @@ namespace NightRunCharacterSkills
 
             if (kind == ZoneKind.Ice)
             {
-                DamageArea(battle, center, dmg);
+                if (immediate)
+                    DamageAreaImmediate(battle, center, dmg);
+                else
+                    DamageArea(battle, center, dmg);
                 FreezeArea(battle, center);
             }
             else if (kind == ZoneKind.Poison)
@@ -454,17 +463,18 @@ namespace NightRunCharacterSkills
             return kind == ZoneKind.Fire ? "火圈" : kind == ZoneKind.Poison ? "毒圈" : "冰圈";
         }
 
-        private static void ApplyPoison(Unit target, int baseDmg)
+        private static void ApplyPoison(Unit target, int baseDmg, bool immediate = false)
         {
-            ApplyPoisonDamage(target, Math.Max(1, baseDmg * 20 / 100));
+            ApplyPoisonDamage(target, Math.Max(1, baseDmg * 20 / 100), immediate);
         }
 
-        private static void ApplyPoisonDamage(Unit target, int damage)
+        private static void ApplyPoisonDamage(Unit target, int damage, bool immediate = false)
         {
             UnitStatus status = Get(target.Id);
             status.PoisonSecondsLeft = PoisonSeconds;
             status.PoisonAccum = 0f;
             status.PoisonDamage = Math.Max(1, damage);
+            status.PoisonImmediate = immediate;
             ModEntry.Log("中毒附着：单位 " + target.Id + "，持续 " + PoisonSeconds + " 秒，每跳 " + status.PoisonDamage + "。");
         }
 
@@ -647,7 +657,10 @@ namespace NightRunCharacterSkills
                         while (zone.TickAccum >= FireZoneTickSeconds)
                         {
                             zone.TickAccum -= FireZoneTickSeconds;
-                            DamageArea(battle, zone.Center, zone.Damage);
+                            if (zone.Immediate)
+                                DamageAreaImmediate(battle, zone.Center, zone.Damage);
+                            else
+                                DamageArea(battle, zone.Center, zone.Damage);
                         }
                         break;
                     case ZoneKind.Poison:
@@ -655,9 +668,18 @@ namespace NightRunCharacterSkills
                         while (zone.TickAccum >= PoisonZoneTickSeconds)
                         {
                             zone.TickAccum -= PoisonZoneTickSeconds;
-                            DamageArea(battle, zone.Center, zone.Damage);
-                            SlowArea(battle, zone.Center);
-                            PoisonArea(battle, zone.Center, zone.Damage);
+                            if (zone.Immediate)
+                            {
+                                DamageAreaImmediate(battle, zone.Center, zone.Damage);
+                                SlowArea(battle, zone.Center);
+                                PoisonArea(battle, zone.Center, zone.Damage, true);
+                            }
+                            else
+                            {
+                                DamageArea(battle, zone.Center, zone.Damage);
+                                SlowArea(battle, zone.Center);
+                                PoisonArea(battle, zone.Center, zone.Damage);
+                            }
                         }
                         break;
                     case ZoneKind.Ice:
@@ -680,7 +702,19 @@ namespace NightRunCharacterSkills
                     while (status.PoisonAccum >= 1f)
                     {
                         status.PoisonAccum -= 1f;
-                        BurnEffects.AddPending(pair.Key, status.PoisonDamage);
+                        if (status.PoisonImmediate)
+                        {
+                            Unit victim = battle != null ? battle.Find(pair.Key) : null;
+                            if (victim != null && !BurnEffects.Incapacitated(victim))
+                            {
+                                RogueSkills.DirectHit(battle, victim, status.PoisonDamage);
+                                RogueSkills.RequestPlaybackFlush();
+                            }
+                        }
+                        else
+                        {
+                            BurnEffects.AddPending(pair.Key, status.PoisonDamage);
+                        }
                         ModEntry.Log("中毒跳伤：单位 " + pair.Key + "，" + status.PoisonDamage + " 点，剩余 " + Math.Max(0f, status.PoisonSecondsLeft) + " 秒。");
                     }
                 }
@@ -837,6 +871,25 @@ namespace NightRunCharacterSkills
             }
         }
 
+        // 元素药剂的圈伤害：逐个目标即时结算并请求排空伤害事件，避免拖到回合末。
+        private static void DamageAreaImmediate(Battle battle, Pos center, int damage)
+        {
+            if (battle == null || damage <= 0)
+                return;
+            bool dealt = false;
+            foreach (Unit unit in battle.Units)
+            {
+                if (unit == null || unit.IsAlly || BurnEffects.Incapacitated(unit))
+                    continue;
+                if (!InArea(center, unit.Pos))
+                    continue;
+                RogueSkills.DirectHit(battle, unit, damage);
+                dealt = true;
+            }
+            if (dealt)
+                RogueSkills.RequestPlaybackFlush();
+        }
+
         private static void FreezeArea(Battle battle, Pos center)
         {
             if (battle == null)
@@ -865,7 +918,7 @@ namespace NightRunCharacterSkills
             }
         }
 
-        private static void PoisonArea(Battle battle, Pos center, int damage)
+        private static void PoisonArea(Battle battle, Pos center, int damage, bool immediate = false)
         {
             if (battle == null)
                 return;
@@ -875,7 +928,7 @@ namespace NightRunCharacterSkills
                     continue;
                 if (!InArea(center, unit.Pos))
                     continue;
-                ApplyPoisonDamage(unit, damage);
+                ApplyPoisonDamage(unit, damage, immediate);
             }
         }
 
