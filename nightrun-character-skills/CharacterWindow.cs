@@ -1,3 +1,5 @@
+using System;
+using System.Reflection;
 using TMPro;
 using UnityEngine;
 
@@ -25,7 +27,7 @@ namespace NightRunCharacterSkills
         internal static void Close()
         {
             if (_holder != null)
-                Object.Destroy(_holder);
+                UnityEngine.Object.Destroy(_holder);
             _holder = null;
             _window = null;
         }
@@ -56,7 +58,33 @@ namespace NightRunCharacterSkills
 
             DrawSkills(character);
             DrawPreview(character);
+            CharacterUi.Button(_window, 8f, 608f, 140f, 36f, "外观", 15f, false, true, OpenNativeLook);
+            CharacterUi.Button(_window, 156f, 608f, 232f, 36f,
+                "启用自己外观：" + (CharacterState.UseCustomLook ? "开" : "关"), 14f,
+                CharacterState.UseCustomLook, true, () =>
+                {
+                    CharacterState.ToggleCustomLook();
+                    QueueRedraw();
+                });
             CharacterUi.Button(_window, 892f, 608f, 200f, 36f, "关闭", 15f, false, true, Close);
+        }
+
+        private static MethodInfo _openLookMethod;
+
+        private static void OpenNativeLook()
+        {
+            try
+            {
+                Close();
+                if (_openLookMethod == null)
+                    _openLookMethod = typeof(NightRun.RunSession).GetMethod("OpenLook", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (_openLookMethod != null)
+                    _openLookMethod.Invoke(null, null);
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("打开外观窗口失败：" + ex);
+            }
         }
 
         private static void DrawSkills(CharacterDefinition character)

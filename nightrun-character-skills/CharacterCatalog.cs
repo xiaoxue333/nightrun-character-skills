@@ -259,6 +259,7 @@ namespace NightRunCharacterSkills
         public static CharacterDefinition SelectedCharacter => CharacterCatalog.Characters[_characterIndex];
         public static int SelectedCharacterIndex => _characterIndex;
         public static ActiveSkillDefinition SelectedSkill => SelectedCharacter.Skills[SkillIndices[_characterIndex]];
+        public static bool UseCustomLook { get; private set; } = true;
 
         public static void EnsureLoaded()
         {
@@ -289,6 +290,15 @@ namespace NightRunCharacterSkills
                 if (int.TryParse(PlayerPrefs.GetString(PreferencePrefix + "skill." + character.Id, "0"), out savedSkill))
                     SkillIndices[i] = Mathf.Clamp(savedSkill, 0, character.Skills.Count - 1);
             }
+
+            UseCustomLook = PlayerPrefs.GetString(PreferencePrefix + "use_custom_look", "1") != "0";
+        }
+
+        public static void ToggleCustomLook()
+        {
+            UseCustomLook = !UseCustomLook;
+            PlayerPrefs.SetString(PreferencePrefix + "use_custom_look", UseCustomLook ? "1" : "0");
+            PlayerPrefs.Save();
         }
 
         public static void StepCharacter(int direction)

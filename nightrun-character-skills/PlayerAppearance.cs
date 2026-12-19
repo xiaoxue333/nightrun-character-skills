@@ -161,6 +161,9 @@ namespace NightRunCharacterSkills
         {
             try
             {
+                CharacterState.EnsureLoaded();
+                if (!CharacterState.UseCustomLook)
+                    return false;
                 NightRun.LookChoice look = NightRun.Looks.Current;
                 if (look == null || IsDefaultLook(look))
                     return false;
