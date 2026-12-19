@@ -155,8 +155,8 @@ namespace NightRunCharacterSkills
                 new Color(0.45f, 0.8f, 0.45f),
                 new ActiveSkillDefinition(
                     "alchemist_skill1", "毒气炸弹",
-                    "选方向扇形投出 3 个毒瓶，落地生成 3×3 毒圈 6 行动点；圈内敌人每行动点掉血并升毒层（3/4/5）、受 80% 减速，紫毒传染绿毒。耗 1 行动点，冷却 4 行动点。",
-                    "nrcs_skill_alchemist_skill1", 0, 4, 1, 0, true),
+                    "选方向扇形投出 3 个毒瓶，落地生成 3×3 毒圈 6 行动点；圈内敌人每行动点掉血并升毒层（3/4/5）、受 80% 减速，紫毒传染绿毒。不耗行动点，冷却 4 行动点。",
+                    "nrcs_skill_alchemist_skill1", 0, 4, 0, 0, true),
                 new ActiveSkillDefinition(
                     "alchemist_skill2", "元素药剂",
                     "同时向最近 3 名敌人投出毒/火/冰瓶，爆炸生成元素圈并附加异常；命中异常敌人可弹跳 2 次（7×7），均命中异常则弹回，下次移动 +2 并返还 1AP 冷却。不耗 AP，可存 3 次，每 5AP 回 1 次。",
