@@ -23,8 +23,8 @@ namespace NightRunCharacterSkills
 
         internal const int MaxLayers = 4;
         internal const int Kcal = 100;
-        // 36×42 原图像素略大，通过 PPU 缩到约 31×36 显示，配合 2×2 占格。
-        private const float SpritePpu = 116f;
+        // 36×42 原图通过 PPU 缩到宽 28（约 28×33）显示，配合 2×2 占格。
+        private const float SpritePpu = 128.5714f;
 
         // 鸡尾酒分层色板：每瓶按种子随机取其中 4 种不同颜色，每层纯色。
         private static readonly Color32[] CocktailPalette =
