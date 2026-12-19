@@ -172,9 +172,12 @@ namespace NightRunCharacterSkills
                 "engineer",
                 "工程师",
                 "工程师",
-                "占位角色，技能机制尚未设定。一技能「工程炮台」、二技能「机甲武装」、三技能「迎击炮台」。",
+                "以炮台与机械火力压制敌人的工程师。一技能「工程炮台」已实装，其余技能待实装。",
                 new Color(0.95f, 0.7f, 0.3f),
-                new ActiveSkillDefinition("engineer_skill1", "工程炮台", "占位技能，机制尚未设定。", "nrcs_skill_engineer_skill1"),
+                new ActiveSkillDefinition(
+                    "engineer_skill1", "工程炮台",
+                    "不耗行动点，冷却 7 行动点。脚下放置炮台（12 血，持续 10 行动点，最多 3 个），11×11 索敌；每行动点 6 发 2 伤子弹，攻击 2 行动点休息 1 行动点，每循环随机发射追踪导弹（4 伤，3×3 爆炸，12.5% 灼烧）；炮台可挡子弹。",
+                    "nrcs_skill_engineer_skill1", 0, 7, 0, 0, true),
                 new ActiveSkillDefinition("engineer_skill2", "机甲武装", "占位技能，机制尚未设定。", "nrcs_skill_engineer_skill2"),
                 new ActiveSkillDefinition("engineer_skill3", "迎击炮台", "占位技能，机制尚未设定。", "nrcs_skill_engineer_skill3"))
             {

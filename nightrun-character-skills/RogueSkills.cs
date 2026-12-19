@@ -382,6 +382,10 @@ namespace NightRunCharacterSkills
                     ok = HoneyBrew.TryCast(battle, skill);
                     deferred = true;
                     break;
+                case "engineer_skill1":
+                    ok = EngineerSkills.TryActivate(battle, skill);
+                    deferred = true;
+                    break;
                 default:
                     ok = false;
                     break;
@@ -2096,7 +2100,8 @@ namespace NightRunCharacterSkills
                 || key.StartsWith("nrcs_mage_cast_", StringComparison.Ordinal)
                 || key.StartsWith("nrcs_fx_thunder", StringComparison.Ordinal)
                 || key.StartsWith("nrcs_fx_arc", StringComparison.Ordinal)
-                || key.StartsWith("nrcs_fx_shadow_slash", StringComparison.Ordinal)))
+                || key.StartsWith("nrcs_fx_shadow_slash", StringComparison.Ordinal)
+                || key.StartsWith("nrcs_eng_", StringComparison.Ordinal)))
             {
                 try
                 {

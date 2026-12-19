@@ -956,6 +956,7 @@ namespace NightRunCharacterSkills
             RogueSkills.DrawIaiSlash(layer, battle, originX, originY, cell);
             AssassinSkills.Draw(layer, battle, originX, originY, cell);
             AlchemistSkills.Draw(layer, battle, originX, originY, cell);
+            EngineerSkills.Draw(layer, battle, originX, originY, cell);
             if (battle != null)
             {
                 DrawStatusIcons(layer, battle, originX, originY, cell);

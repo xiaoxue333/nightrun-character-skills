@@ -317,6 +317,7 @@ namespace NightRunCharacterSkills
                 // 横扫的延迟发动放在本帧绘制之前，命中与镰刀特效才能同帧出现在落点。
                 AssassinSkills.Poll();
                 AlchemistSkills.Poll(battle);
+                EngineerSkills.Poll(battle);
                 StatusEffects.Draw(target, battle, _cachedOriginX, _cachedOriginY, _cachedCell);
                 DrawExplosions(target, _cachedOriginX, _cachedOriginY, _cachedCell);
                 RogueSkills.PollIdleRogue();

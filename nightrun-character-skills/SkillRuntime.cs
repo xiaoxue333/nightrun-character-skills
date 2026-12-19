@@ -77,6 +77,7 @@ namespace NightRunCharacterSkills
             AssassinSkills.Reset();
             AlchemistSkills.Reset();
             HoneyBrew.Reset();
+            EngineerSkills.Reset();
         }
 
         internal static bool TryActivate()
@@ -133,6 +134,7 @@ namespace NightRunCharacterSkills
             RogueSkills.OnApSpent(amount);
             AssassinSkills.OnApSpent(amount);
             AlchemistSkills.OnApSpent(amount);
+            EngineerSkills.OnApSpent(amount);
 
             if (_activeId != null)
             {
