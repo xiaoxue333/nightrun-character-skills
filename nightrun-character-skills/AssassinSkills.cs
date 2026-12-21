@@ -503,6 +503,59 @@ namespace NightRunCharacterSkills
 
         internal const int ShadowStepCritBonus = ShadowStepCritPermille;
 
+        // ---------- 影遁：敌人丢失目标（隐身期间无法选中玩家） ----------
+
+        private static bool HasOtherAliveAlly(Battle battle)
+        {
+            if (battle.Units == null || battle.Player == null)
+                return false;
+            for (int i = 0; i < battle.Units.Count; i++)
+            {
+                Unit unit = battle.Units[i];
+                if (unit != null && unit.IsAlly && !unit.Down && unit.Id != battle.Player.Id)
+                    return true;
+            }
+            return false;
+        }
+
+        // 隐身且场上没有其他可选友方目标时，敌对敌人的 AI 规划与行动全部跳过（丢失目标）。
+        internal static bool EnemyLosesTarget(Battle battle, Unit enemy)
+        {
+            if (!_stealthActive || battle == null || enemy == null || enemy.IsAlly || enemy.Down)
+                return false;
+            if (!IsRealBattle(battle))
+                return false;
+            if (enemy.Mood != Mood.Hostile)
+                return false;
+            return !HasOtherAliveAlly(battle);
+        }
+
+        // 若存在其他友方单位，敌方 TargetFor 不再返回隐身中的玩家，改为最近的可用友方。
+        internal static void RedirectEnemyTarget(Battle battle, Unit enemy, ref Unit result)
+        {
+            if (!_stealthActive || battle == null || battle.Player == null || result == null)
+                return;
+            if (result.Id != battle.Player.Id)
+                return;
+
+            Unit alt = null;
+            int best = int.MaxValue;
+            for (int i = 0; i < battle.Units.Count; i++)
+            {
+                Unit unit = battle.Units[i];
+                if (unit == null || !unit.IsAlly || unit.Down || unit.Id == battle.Player.Id)
+                    continue;
+                int d = enemy != null && battle.Grid != null ? battle.Grid.Distance(enemy.Pos, unit.Pos) : 0;
+                if (d < best)
+                {
+                    best = d;
+                    alt = unit;
+                }
+            }
+            if (alt != null)
+                result = alt;
+        }
+
         // ---------- 移动拦截 ----------
 
         // 免费位移走原版移动（含寻路、绕墙），这里只做两件事：
@@ -1202,5 +1255,106 @@ namespace NightRunCharacterSkills
                 return;
             AssassinSkills.ApplyAmbushDamage(__instance, t, ref dmg);
         }
+    }
+
+    // 影遁隐藏期间：敌方选目标时跳过隐身中的玩家（若存在其他友方目标）。
+    [HarmonyPatch("NightRun.Rules.Battle", "TargetFor")]
+    internal static class AssassinShadowStepTargetPatch
+    {
+        private static void Postfix(Battle __instance, Unit enemy, ref Unit __result)
+        {
+            AssassinSkills.RedirectEnemyTarget(__instance, enemy, ref __result);
+        }
+    }
+
+    // 影遁隐藏期间：从非玩家位置看向玩家所在格的视线判定一律失败（敌方不能瞄准/反应/选中玩家）。
+    [HarmonyPatch("NightRun.Rules.Battle", "CanSee")]
+    internal static class AssassinShadowStepCanSeePatch
+    {
+        private static bool Prefix(Battle __instance, Pos a, Pos b, ref bool __result)
+        {
+            if (!AssassinSkills.StealthActive || __instance == null || __instance.Player == null)
+                return true;
+            Pos playerPos = __instance.Player.Pos;
+            if (b == playerPos && a != playerPos)
+            {
+                __result = false;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    // 影遁隐藏期间：敌对敌人丢失目标，跳过各 AI 的规划与行动。
+    [HarmonyPatch("NightRun.Rules.GunBrain", "Plan")]
+    internal static class AssassinShadowStepGunPlanPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.GunBrain", "Act")]
+    internal static class AssassinShadowStepGunActPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.MeleeBrain", "Plan")]
+    internal static class AssassinShadowStepMeleePlanPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.MeleeBrain", "Act")]
+    internal static class AssassinShadowStepMeleeActPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.ResidentBrain", "Plan")]
+    internal static class AssassinShadowStepResidentPlanPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.ResidentBrain", "Act")]
+    internal static class AssassinShadowStepResidentActPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.CaptainBrain", "Plan")]
+    internal static class AssassinShadowStepCaptainPlanPatch
+    {
+        private static bool Prefix(Battle b, Unit self) { return !AssassinSkills.EnemyLosesTarget(b, self); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.CaptainBrain", "Act")]
+    internal static class AssassinShadowStepCaptainActPatch
+    {
+        private static bool Prefix(Battle b, Unit self) { return !AssassinSkills.EnemyLosesTarget(b, self); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.CarrierBrain", "Plan")]
+    internal static class AssassinShadowStepCarrierPlanPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.CarrierBrain", "Act")]
+    internal static class AssassinShadowStepCarrierActPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.DummyBrain", "Plan")]
+    internal static class AssassinShadowStepDummyPlanPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
+    }
+
+    [HarmonyPatch("NightRun.Rules.DummyBrain", "Act")]
+    internal static class AssassinShadowStepDummyActPatch
+    {
+        private static bool Prefix(Battle b, Unit u) { return !AssassinSkills.EnemyLosesTarget(b, u); }
     }
 }
