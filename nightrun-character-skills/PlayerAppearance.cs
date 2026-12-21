@@ -237,6 +237,8 @@ namespace NightRunCharacterSkills
                 Color balance = (Color)_spriteBalanceField.GetValue(null);
                 bool made = (bool)_tokenMadeField.GetValue(token);
                 Color tint = made ? (balance * ambient) : ambient;
+                if (AssassinSkills.StealthActive)
+                    tint.a *= AssassinSkills.StealthPortraitAlpha;
                 _drawTokenMethod.Invoke(null, new object[] { layer, token, px, py, cell, flip, tint });
                 return true;
             }

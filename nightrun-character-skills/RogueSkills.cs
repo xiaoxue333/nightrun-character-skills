@@ -1023,7 +1023,7 @@ namespace NightRunCharacterSkills
 
         // 待机状态下 BattleView.Step 开头直接 return，不会自动重建视图；
         // 需要临时动画接管立绘时（翻滚 / 法师施法）主动置脏并立即重建，让 PlayerLook 重画。
-        private static void ForceViewRebuild()
+        internal static void ForceViewRebuild()
         {
             try
             {
@@ -1298,7 +1298,10 @@ namespace NightRunCharacterSkills
                 float height = width * (sprite.rect.height / sprite.rect.width);
                 float x = px + (cell - width) * 0.5f;
                 float y = py + cell - height;
-                Image image = CharacterUi.Box(layer, x, y, width, height, Color.white);
+                Color tint = AssassinSkills.StealthActive
+                    ? new Color(1f, 1f, 1f, AssassinSkills.StealthPortraitAlpha)
+                    : Color.white;
+                Image image = CharacterUi.Box(layer, x, y, width, height, tint);
                 image.gameObject.name = "nrcs_idle_assassin";
                 image.sprite = sprite;
                 image.preserveAspect = true;
@@ -1327,6 +1330,13 @@ namespace NightRunCharacterSkills
                 return;
             try
             {
+                float alpha = AssassinSkills.StealthActive ? AssassinSkills.StealthPortraitAlpha : 1f;
+                Color col = _assassinIdleImage.color;
+                if (Mathf.Abs(col.a - alpha) > 0.001f)
+                {
+                    col.a = alpha;
+                    _assassinIdleImage.color = col;
+                }
                 EnsureIdleAssassinFrames();
                 int frame = (int)(Time.unscaledTime * IdleAssassinFps) % IdleAssassinFrameCount;
                 if (frame == _lastAssassinIdleFrame)

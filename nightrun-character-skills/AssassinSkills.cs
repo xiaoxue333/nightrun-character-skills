@@ -71,6 +71,7 @@ namespace NightRunCharacterSkills
         // ---------- 影遁（刺客三技能） ----------
         private const int ShadowStepDamagePct = 150;
         private const int ShadowStepCritPermille = 1000;
+        internal const float StealthPortraitAlpha = 0.5f;
 
         private static bool _stealthActive;
         private static bool _ambushReady;
@@ -342,6 +343,7 @@ namespace NightRunCharacterSkills
             _stealthCellsLogged = false;
             _ambushDamageLogged = false;
             ModEntry.Log("影遁：进入隐身，持续 " + skill.DurationAp + " 行动点；不被发现、不涨警觉，移动距离 +50%。");
+            RogueSkills.ForceViewRebuild();
         }
 
         internal static void OnShadowStepEnd(ActiveSkillDefinition skill)
