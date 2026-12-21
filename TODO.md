@@ -4,11 +4,11 @@
 
 > 📌 新会话先读 [项目速查.md](./项目速查.md)（稳定上下文：游戏机制、NightRun 时序、代码结构、反射规则、构建 SOP）。
 
-## 当前项目：长夜：元气拓展（nightrun-character-skills）
+## 当前项目：长夜：元气拓展（长夜-元气拓展）
 
 | 项目 | 值 |
 |---|---|
-| 工程 | `C:\Users\22659\Desktop\深空当铺_MOD开发\nightrun-character-skills\` |
+| 工程 | `C:\Users\22659\Desktop\深空当铺_MOD开发\长夜-元气拓展\` |
 | 安装位置 | `D:\SteamLibrary\steamapps\workshop\content\4348910\3856645461\`（订阅版即唯一副本；手动 `Mods\nightrun_character_skills` 已于 2026-12-15 删除，勿再建） |
 | 当前版本 | **0.9.99**（已安装到订阅目录，源/安装一致） |
 | 安装 DLL MD5 | `4FA35D6113015102D35660CF77D4F388`（0.9.99） |
