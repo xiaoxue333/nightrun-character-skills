@@ -133,14 +133,17 @@ namespace NightRunCharacterSkills
                 "assassin",
                 "刺客",
                 "潜行 / 爆发",
-                "以暗影为掩护的贴身杀手。一技能「暗影之刃」已实装，其余技能待实装。",
+                "以暗影为掩护的贴身杀手。一、三技能已实装，其余技能待实装。",
                 new Color(0.58f, 0.4f, 0.72f),
                 new ActiveSkillDefinition(
                     "assassin_shadow_blade", "暗影之刃",
                     "不消耗行动点，立即进入 8 行动点冷却。蓄势期间移动免费且距离翻倍，落点附近有敌人时自动索敌横扫 12 点（30% 暴击）。本回合内任何击杀都会刷新冷却，连击叠加伤害、暴击与范围。",
                     "nrcs_skill_assassin_shadow_blade", 0, 8, 0, 0, true),
                 new ActiveSkillDefinition("assassin_clone", "分身术", "技能机制尚未设定。", "nrcs_skill_assassin_clone"),
-                new ActiveSkillDefinition("assassin_shadow_step", "影遁", "技能机制尚未设定。", "nrcs_skill_assassin_shadow_step"))
+                new ActiveSkillDefinition(
+                    "assassin_shadow_step", "影遁",
+                    "立即隐身 6 行动点：不被发现、不涨警觉，移动 +50%；攻击或交互破隐。隐身结束后本回合下次攻击伤害 ×150%、暴击率 +100%。冷却 4 行动点。",
+                    "nrcs_skill_assassin_shadow_step", 6, 4))
             {
                 PreviewKey = "nrcs_assassin"
             },

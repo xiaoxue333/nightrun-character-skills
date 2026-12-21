@@ -52,6 +52,15 @@ namespace NightRunCharacterSkills
                 Cooldowns[skill.Id] = skill.CooldownAp;
         }
 
+        // 持续型技能被动作提前打断（例如影遁遇敌破隐）：立即结束并进入冷却。
+        internal static bool ForceEndActive(string skillId)
+        {
+            if (string.IsNullOrEmpty(skillId) || _activeId != skillId)
+                return false;
+            EndActive(FindSkill(skillId));
+            return true;
+        }
+
         // 即时技能自行扣除行动点，并同步推进状态时钟与冷却。
         internal static void Spend(Battle battle, int ap)
         {

@@ -18,6 +18,7 @@ namespace NightRunCharacterSkills
     internal static class AssassinSkills
     {
         internal const string ShadowBladeId = "assassin_shadow_blade";
+        internal const string ShadowStepId = "assassin_shadow_step";
 
         private const int SweepDamage = 12;
         private const int SweepCritPermille = 300;
@@ -67,6 +68,16 @@ namespace NightRunCharacterSkills
         private static Pos _moveFrom;
         private static bool _pendingSweep;
 
+        // ---------- 影遁（刺客三技能） ----------
+        private const int ShadowStepDamagePct = 150;
+        private const int ShadowStepCritPermille = 1000;
+
+        private static bool _stealthActive;
+        private static bool _ambushReady;
+        private static bool _ambushActive;
+        private static bool _stealthCellsLogged;
+        private static bool _ambushDamageLogged;
+
         // 横扫特效
         private static Pos _slashCell;
         private static Pos _slashDir;
@@ -84,9 +95,16 @@ namespace NightRunCharacterSkills
         internal static bool EmpowerMove => _armed && _freeMovesLeft > 0;
         internal static int ResetsRemaining => _resets;
         internal static int Chain => _chain;
+        internal static bool StealthActive => _stealthActive;
+        internal static bool AmbushBonusActive => _ambushActive;
 
         internal static void Reset()
         {
+            _stealthActive = false;
+            _ambushReady = false;
+            _ambushActive = false;
+            _stealthCellsLogged = false;
+            _ambushDamageLogged = false;
             _armed = false;
             _sweepReady = false;
             _freeMovesLeft = 0;
@@ -171,6 +189,12 @@ namespace NightRunCharacterSkills
         internal static void OnEndTurn()
         {
             _sawEndTurn = true;
+            if (_ambushReady)
+            {
+                _ambushReady = false;
+                ModEntry.Log("影遁：回合结束，未使用的攻击增益失效。");
+            }
+            _ambushActive = false;
 
             // 本回合一个都没杀 → 连击链断；有击杀的话冷却已经在击杀瞬间刷新过了。
             if (_killsThisTurn <= 0)
@@ -305,6 +329,155 @@ namespace NightRunCharacterSkills
                 ModEntry.Log("暗影之刃：刷新额度回充，当前 " + _resets + "/" + MaxResets + "。");
             }
         }
+
+        // ---------- 影遁：隐身与破隐增益 ----------
+
+        internal static void OnShadowStepStart(ActiveSkillDefinition skill)
+        {
+            if (skill == null || skill.Id != ShadowStepId)
+                return;
+            _stealthActive = true;
+            _ambushReady = false;
+            _ambushActive = false;
+            _stealthCellsLogged = false;
+            _ambushDamageLogged = false;
+            ModEntry.Log("影遁：进入隐身，持续 " + skill.DurationAp + " 行动点；不被发现、不涨警觉，移动距离 +50%。");
+        }
+
+        internal static void OnShadowStepEnd(ActiveSkillDefinition skill)
+        {
+            if (skill == null || skill.Id != ShadowStepId)
+                return;
+            if (!_stealthActive)
+                return;
+            _stealthActive = false;
+            _ambushReady = true;
+            ModEntry.Log("影遁：隐身结束，本回合下一次攻击伤害 ×150%、暴击率 +100%。");
+        }
+
+        // 移动 / 结束回合 / 纯姿态与武器操作不破隐；其余动作（攻击、交互、使用物品等）都会破隐。
+        private static bool KeepsStealth(ActionType type)
+        {
+            switch (type)
+            {
+                case ActionType.Move:
+                case ActionType.Sprint:
+                case ActionType.EndTurn:
+                case ActionType.Aim:
+                case ActionType.Reload:
+                case ActionType.ClearJam:
+                case ActionType.Bolt:
+                case ActionType.FireMode:
+                case ActionType.SetPart:
+                case ActionType.Guard:
+                case ActionType.Breathe:
+                case ActionType.Watch:
+                case ActionType.Snipe:
+                case ActionType.Retaliate:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool IsShadowAttack(ActionType type)
+        {
+            return RogueSkills.IsAttack(type)
+                || type == ActionType.Charge
+                || type == ActionType.Band
+                || type.ToString() == "PowerShock";
+        }
+
+        // Battle.Apply Prefix：隐身中主动攻击/交互会破隐；破隐攻击与隐身结束后的下一次攻击获得增益。
+        internal static bool BeforeShadowStepApply(Battle battle, BattleAction a)
+        {
+            if (battle == null || battle.Player == null)
+                return false;
+            if (!IsRealBattle(battle))
+                return false;
+            if (KeepsStealth(a.Type))
+                return false;
+
+            Unit actor = battle.ActorOf(a);
+            if (actor == null || actor.Id != battle.Player.Id)
+                return false;
+
+            bool attack = IsShadowAttack(a.Type);
+            if (!_stealthActive && !(attack && _ambushReady))
+                return false;
+
+            string why;
+            if (!battle.CanApply(a, out why))
+                return false;
+
+            if (_stealthActive)
+            {
+                bool ended = SkillRuntime.ForceEndActive(ShadowStepId);
+                if (!ended)
+                {
+                    _stealthActive = false;
+                    _ambushReady = true;
+                }
+                ModEntry.Log("影遁：" + (attack ? "主动攻击" : "交互动作") + " " + a.Type + " 破除隐身。");
+                if (attack)
+                {
+                    _ambushReady = false;
+                    _ambushActive = true;
+                    _ambushDamageLogged = false;
+                    ModEntry.Log("影遁：破隐攻击触发增益（伤害 ×150%、暴击率 +100%）。");
+                    return true;
+                }
+                return false;
+            }
+
+            _ambushReady = false;
+            _ambushActive = true;
+            _ambushDamageLogged = false;
+            ModEntry.Log("影遁：本回合下一次攻击触发增益（" + a.Type + "，伤害 ×150%、暴击率 +100%）。");
+            return true;
+        }
+
+        internal static void AfterShadowStepApply(Battle battle, BattleAction a, bool result, bool armed)
+        {
+            if (!armed || !_ambushActive)
+                return;
+            _ambushActive = false;
+            if (result)
+            {
+                ModEntry.Log("影遁：本次攻击增益已消耗。");
+                return;
+            }
+            _ambushReady = true;
+            ModEntry.Log("影遁：攻击未生效，增益保留。");
+        }
+
+        internal static void ApplyAmbushDamage(Battle battle, Unit target, ref int dmg)
+        {
+            if (battle == null || battle.Player == null || target == null || dmg <= 0)
+                return;
+            if (target.IsAlly)
+                return;
+            int before = dmg;
+            dmg = Math.Max(1, dmg * ShadowStepDamagePct / 100);
+            if (!_ambushDamageLogged)
+            {
+                _ambushDamageLogged = true;
+                ModEntry.Log("影遁：下一次攻击伤害 " + before + " → " + dmg + "（×150%）。");
+            }
+        }
+
+        internal static int ApplyStealthMoveBonus(int original)
+        {
+            int value = Math.Max(1, (original * 3 + 1) / 2);
+            if (!_stealthCellsLogged)
+            {
+                _stealthCellsLogged = true;
+                ModEntry.Log("影遁：移动距离 " + original + " → " + value + "（+50%）。");
+            }
+            return value;
+        }
+
+        internal const int ShadowStepCritBonus = ShadowStepCritPermille;
 
         // ---------- 移动拦截 ----------
 
@@ -875,20 +1048,135 @@ namespace NightRunCharacterSkills
         }
     }
 
-    // 蓄势期间下一次移动距离翻倍。
+    // 蓄势期间下一次移动距离翻倍；影遁隐身期间移动距离 +50%。
     [HarmonyPatch("NightRun.Rules.Battle", "MoveCellsOf")]
     internal static class AssassinMoveCellsPatch
     {
         private static void Postfix(Battle __instance, Unit u, ref int __result)
         {
-            if (!AssassinSkills.EmpowerMove || __instance == null || __instance.Player == null || u == null)
+            if (__instance == null || __instance.Player == null || u == null)
                 return;
             if (u.Id != __instance.Player.Id)
+                return;
+
+            if (AssassinSkills.StealthActive)
+            {
+                __result = AssassinSkills.ApplyStealthMoveBonus(__result);
+                return;
+            }
+
+            if (!AssassinSkills.EmpowerMove)
                 return;
 
             int original = __result;
             __result = Math.Max(2, __result * 2);
             AssassinSkills.LogCells(original, __result);
+        }
+    }
+
+    // 影遁：玩家动作结算前判定破隐与增益；攻击结束后消耗增益。
+    [HarmonyPatch("NightRun.Rules.Battle", "Apply")]
+    internal static class AssassinShadowStepApplyPatch
+    {
+        private static int _depth;
+        private static bool _armedOuter;
+
+        private static void Prefix(Battle __instance, BattleAction a)
+        {
+            _depth++;
+            if (_depth == 1)
+                _armedOuter = AssassinSkills.BeforeShadowStepApply(__instance, a);
+        }
+
+        private static void Postfix(Battle __instance, BattleAction a, bool __result)
+        {
+            bool armed = _armedOuter && _depth == 1;
+            if (_depth > 0)
+                _depth--;
+            if (_depth == 0)
+            {
+                _armedOuter = false;
+                AssassinSkills.AfterShadowStepApply(__instance, a, __result, armed);
+            }
+        }
+    }
+
+    // 影遁隐藏期间：未察觉敌人的视野判定看不见玩家。
+    [HarmonyPatch(typeof(Battle), "Sees", new Type[] { typeof(Unit), typeof(Pos), typeof(bool), typeof(int) })]
+    internal static class AssassinShadowStepSeesPatch
+    {
+        private static bool Prefix(Battle __instance, Unit u, Pos target, ref bool __result)
+        {
+            if (!AssassinSkills.StealthActive || __instance == null || __instance.Player == null)
+                return true;
+            if (u == null || u.IsAlly || u.Mood != Mood.Unaware)
+                return true;
+            if (target != __instance.Player.Pos)
+                return true;
+            __result = false;
+            return false;
+        }
+    }
+
+    // 影遁隐藏期间不触发发现/敌对（Alert 入口直接跳过）。
+    [HarmonyPatch("NightRun.Rules.Battle", "Alert")]
+    internal static class AssassinShadowStepAlertPatch
+    {
+        private static bool Prefix()
+        {
+            return !AssassinSkills.StealthActive;
+        }
+    }
+
+    // 影遁隐藏期间不增加警觉度（含回合时钟、走动、声响）。
+    [HarmonyPatch("NightRun.Rules.Battle", "RaiseAlert")]
+    internal static class AssassinShadowStepRaiseAlertPatch
+    {
+        private static bool Prefix()
+        {
+            return !AssassinSkills.StealthActive;
+        }
+    }
+
+    // 影遁隐藏期间，移动警觉预览与结算均为空。
+    [HarmonyPatch(typeof(Battle), "MoveAlertParts", new Type[] { typeof(Unit), typeof(List<Pos>), typeof(int) })]
+    internal static class AssassinShadowStepMoveAlertPatch
+    {
+        private static bool Prefix(Battle __instance, Unit walker, ref List<Battle.AlertPart> __result)
+        {
+            if (!AssassinSkills.StealthActive || __instance == null || __instance.Player == null || walker == null)
+                return true;
+            if (walker.Id != __instance.Player.Id)
+                return true;
+            __result = new List<Battle.AlertPart>();
+            return false;
+        }
+    }
+
+    // 影遁增益：下一次攻击暴击率 +100 个百分点（+1000 千分位）。
+    [HarmonyPatch("NightRun.Rules.Battle", "RollCrit")]
+    internal static class AssassinShadowStepCritPatch
+    {
+        private static void Prefix(ref int permille, Unit shooter)
+        {
+            if (!AssassinSkills.AmbushBonusActive)
+                return;
+            Battle battle = SkillRuntime.CurrentBattle;
+            if (battle == null || battle.Player == null || shooter == null || shooter.Id != battle.Player.Id)
+                return;
+            permille += AssassinSkills.ShadowStepCritBonus;
+        }
+    }
+
+    // 影遁增益：下一次攻击伤害 ×150%。
+    [HarmonyPatch("NightRun.Rules.Battle", "HurtCore")]
+    internal static class AssassinShadowStepDamagePatch
+    {
+        private static void Prefix(Battle __instance, Unit t, ref int dmg)
+        {
+            if (!AssassinSkills.AmbushBonusActive)
+                return;
+            AssassinSkills.ApplyAmbushDamage(__instance, t, ref dmg);
         }
     }
 }

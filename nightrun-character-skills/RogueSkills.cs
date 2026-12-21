@@ -764,6 +764,7 @@ namespace NightRunCharacterSkills
 
         internal static void OnActiveStart(ActiveSkillDefinition skill)
         {
+            AssassinSkills.OnShadowStepStart(skill);
             if (skill == null || skill.Id != "rogue_ground_blade")
                 return;
 
@@ -791,6 +792,7 @@ namespace NightRunCharacterSkills
 
         internal static void OnActiveEnd(ActiveSkillDefinition skill)
         {
+            AssassinSkills.OnShadowStepEnd(skill);
             if (skill == null || skill.Id != "rogue_ground_blade" || !_gbActive)
                 return;
 
