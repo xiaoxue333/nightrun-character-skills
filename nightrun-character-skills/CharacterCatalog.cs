@@ -122,8 +122,8 @@ namespace NightRunCharacterSkills
                 new Color(0.55f, 0.45f, 0.85f),
                 new ActiveSkillDefinition(
                     "mage_thunder", "奥术闪电",
-                    "点击显示 7×7 打击范围，再次点击施法（隔墙可命中、房门阻挡），命中附加可叠加的感电并有 25% 概率眩晕，闪电链最多传导 4 次。消耗 1 行动点，冷却 4 行动点。",
-                    "nrcs_skill_mage_thunder", 0, 4, 1, 0, true),
+                    "点击显示 7×7 打击范围，再次点击施法（隔墙可命中、房门阻挡），命中附加可叠加的感电并有 25% 概率眩晕，闪电链最多传导 4 次。不消耗行动点，冷却 4 行动点。",
+                    "nrcs_skill_mage_thunder", 0, 4, 0, 0, true),
                 new ActiveSkillDefinition("mage_skill2", "寒冰穿刺", "技能机制尚未设定。", "nrcs_skill_mage_ice"),
                 new ActiveSkillDefinition("mage_skill3", "火焰飓风", "技能机制尚未设定。", "nrcs_skill_mage_fire"))
             {
