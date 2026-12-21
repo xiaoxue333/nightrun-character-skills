@@ -481,7 +481,7 @@ namespace NightRunCharacterSkills
         private static void ApplyFreeze(Battle battle, Unit target)
         {
             UnitStatus status = Get(target.Id);
-            if (battle != null && battle.Round < status.FreezeImmuneRound)
+            if (battle != null && battle.Round <= status.FreezeImmuneRound)
             {
                 ModEntry.Log("冰冻免疫：单位 " + target.Id + "。");
                 return;

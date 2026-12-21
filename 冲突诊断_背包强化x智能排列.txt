@@ -1,0 +1,94 @@
+【Probably Stolen 右键排序菜单重复行冲突报告】
+游戏版本：Probably Stolen 1.0.1.5（Unity 2021.3.45f2）
+日志来源：C:\Users\22659\AppData\LocalLow\Questing Goose Studio\Probably Stolen\Player.log
+
+一、涉及模组
+1. Smart Inventory Arrange（智能仓库排列）v3.17.89
+   工坊 ID：3829206666
+   DLL：SmartInventoryArrange.Mono.dll（audit hash=8bbdbe6206dc73ba62f77489c7f093ccb72638d0a4e831c11451ea611cd55041）
+2. 长夜：背包强化 / nightrun_backpack_plus v0.3.16
+   工坊 ID：3858323180
+   DLL：nightrun_backpack_plus.dll（audit hash=594a1e13a149ef0267b5ea707d1a30c63619cd5c24276bd6cdaeac5ce7810d35）
+
+二、现象
+在背包/容器物品上右键打开排序菜单时，菜单中的「智能排列 / 保留原位排列」两行不断重复，
+每右键一次就多出 2 行，菜单越拉越长（截图中约 20 多行）。
+原生 5 行（靠上排列 大件优先/小件优先、靠下排列 大件优先/小件优先、撤销整理）只出现一次。
+
+三、相关日志摘录（Player.log）
+-- 模组加载 --
+38:[ModLoader] Loading: nightrun_backpack_plus.dll
+40:[长夜：背包强化]: patches: 23/23
+41:[长夜：背包强化]: enabled
+42:[ModLoader]   Initialized: 长夜：背包强化 v0.3.16
+136:[ModLoader] Loading: SmartInventoryArrange.Mono.dll
+138:[Smart Inventory Arrange]: SmartInventoryArrange 3.17.89 initialized.
+139:[ModLoader]   Initialized: Smart Inventory Arrange v3.17.89
+
+-- 模组审计 --
+2274:[ModLoader] audit: nightrun_backpack_plus v0.3.16 source=Workshop workshop=3858323180 owner=76561198995017753 running=True trust=Updated caps=none hash=594a1e13a149ef0267b5ea707d1a30c63619cd5c24276bd6cdaeac5ce7810d35
+2229:[ModLoader] audit: smart_inventory_arrange v3.17.89 source=Workshop workshop=3829206666 owner=76561198166860494 running=True trust=Match caps=none hash=8bbdbe6206dc73ba62f77489c7f093ccb72638d0a4e831c11451ea611cd55041
+
+-- 排序菜单注入（关键证据）--
+2510:[Smart Inventory Arrange]: Smart menu injected: nativeRows=5, nativeRowsRetained=5, smartRows=2, modsOnly=False.
+2711:[Smart Inventory Arrange]: Smart menu injected: nativeRows=8, nativeRowsRetained=8, smartRows=2, modsOnly=False.
+2712:[Smart Inventory Arrange]: Smart menu injected: nativeRows=10, nativeRowsRetained=10, smartRows=2, modsOnly=False.
+2713:[Smart Inventory Arrange]: Smart menu injected: nativeRows=12, nativeRowsRetained=12, smartRows=2, modsOnly=False.
+2714:[Smart Inventory Arrange]: Smart menu injected: nativeRows=14, nativeRowsRetained=14, smartRows=2, modsOnly=False.
+2715:[Smart Inventory Arrange]: Smart menu injected: nativeRows=16, nativeRowsRetained=16, smartRows=2, modsOnly=False.
+2716:[Smart Inventory Arrange]: Smart menu injected: nativeRows=18, nativeRowsRetained=18, smartRows=2, modsOnly=False.
+2717:[Smart Inventory Arrange]: Smart menu injected: nativeRows=20, nativeRowsRetained=20, smartRows=2, modsOnly=False.
+2720:[Smart Inventory Arrange]: Smart menu injected: nativeRows=22, nativeRowsRetained=22, smartRows=2, modsOnly=False.
+（重新进档/重置后同样复现）
+2821:[Smart Inventory Arrange]: Smart menu injected: nativeRows=5, nativeRowsRetained=5, smartRows=2, modsOnly=False.
+2836:[Smart Inventory Arrange]: Smart menu injected: nativeRows=8, nativeRowsRetained=8, smartRows=2, modsOnly=False.
+2837:[Smart Inventory Arrange]: Smart menu injected: nativeRows=10, nativeRowsRetained=10, smartRows=2, modsOnly=False.
+2838:[Smart Inventory Arrange]: Smart menu injected: nativeRows=12, nativeRowsRetained=12, smartRows=2, modsOnly=False.
+
+四、原因分析（反编译确认）
+1. SmartInventoryArrange.NativeSmartMenu
+   - 通过 [HarmonyPatch(typeof(ItemContextHandler), "TryOpenSortMenu")] Prefix 调用 TryOpen/Open。
+   - Open() 取 sortWindow.childElement（GridPixelElement）作为“原生 5 行网格”，
+     Detach 原网格后新建 GridPixelElement(1, native+2)，把原按钮和新增的
+     「智能排列」「保留原位排列」两个 RichTextElement 一起 Attach 进去，再 window.Attach 回去。
+   - 通过 IsCurrent(owner) 判断：MenuAccess.Window(owner) == _window 且
+     _window.childElement == _grid（自己注入的网格引用）。不相等就再次 Open 注入。
+
+2. NightrunBackpackPlus.ContextCompartment
+   - 通过 [HarmonyPatch(typeof(ItemContextHandler), "EqualizeSortButtonWidths")] Postfix
+     调用 ContextCompartment.Refresh(__instance)。
+   - Refresh -> Prepare 会取 sortWindow.childElement 作为 grid，
+     若 compartmentButton（「夹层」按钮）不在末尾，则 RebuildGrid：
+     把 grid 中现有所有元素读出来，Detach，新建 GridPixelElement(1, count+1)，
+     把旧元素 + compartmentButton 依次 Attach，再 window.Attach 新网格，
+     替换了 sortWindow.childElement。
+   - 该重建在排序菜单（currentItem 为空、只有 currentInventory）时也会发生。
+
+3. 冲突过程
+   - 首次右键：原生网格 5 行 → SmartInventoryArrange 注入后为 7 行（日志 nativeRows=5）。
+   - 随后原生 EqualizeSortButtonWidths 触发背包强化的 Postfix，
+     RebuildGrid 把 7 行网格整体换成新的 8 行网格（7 行 + 隐藏的夹层按钮），
+     此时 SmartInventoryArrange 的 _grid 已不再是 window.childElement。
+   - 下一次右键：SmartInventoryArrange 的 IsCurrent() 判定失败，Restore() 因
+     window.childElement != _grid 不执行任何恢复，Forget() 后把当前 8 行网格
+     当成“原生网格”，再追加 2 个智能排列行 → 10 行（日志 nativeRows=8）。
+   - 背包强化的 RebuildGrid 又把它换成 10 行（元素数不变，因为夹层按钮已在其中），
+     之后每次右键 SmartInventoryArrange 都再追加 2 行：10 → 12 → 14 → … → 22。
+   - 因此日志里 nativeRows 从 5 变 8 后每次 +2，与截图中重复的「智能排列/保留原位排列」完全对应。
+
+五、复现步骤
+1. 同时启用 Smart Inventory Arrange v3.17.89 与 长夜：背包强化 v0.3.16。
+2. 进入游戏，在背包或容器物品上右键打开排序菜单。
+3. 关闭后再次右键，重复数次，观察「智能排列/保留原位排列」逐次增加。
+4. 单独禁用其中任意一个模组后不再复现。
+
+六、修复建议（供作者参考）
+方案 A（背包强化侧）：
+  - ContextCompartment.Prepare/RebuildGrid 仅在确实需要显示「夹层」按钮（目标为带夹层的背包）
+    时才重建 sortWindow 的网格；普通排序菜单不要替换 childElement。
+  - 或者重建时保留原 GridPixelElement 实例（只增删按钮、不整体换新 grid），
+    并在 window.childElement 为其他模组注入的网格时避免重建。
+方案 B（智能排列侧）：
+  - 不依赖 _grid 引用判断是否已注入；改为按按钮元素识别（检查网格中是否已存在
+    自己创建的「智能排列」RichTextElement），存在则不再追加，或先把自己的旧按钮移除再注入。
+  - Restore() 增加兜底：当 childElement 不是 _grid 但包含自己的按钮时，也能正确清理/恢复。
