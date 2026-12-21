@@ -355,7 +355,8 @@ namespace NightRunCharacterSkills
             ModEntry.Log("影遁：隐身结束，本回合下一次攻击伤害 ×150%、暴击率 +100%。");
         }
 
-        // 移动 / 结束回合 / 纯姿态与武器操作不破隐；其余动作（攻击、交互、使用物品等）都会破隐。
+        // 移动 / 结束回合 / 纯姿态与武器操作 / 使用物品（进食、饮水、药片、绷带、非伤害投掷物等）不破隐；
+        // 其余动作（攻击、世界交互等）都会破隐。
         private static bool KeepsStealth(ActionType type)
         {
             switch (type)
@@ -365,6 +366,7 @@ namespace NightRunCharacterSkills
                 case ActionType.EndTurn:
                 case ActionType.Aim:
                 case ActionType.Reload:
+                case ActionType.CellIn:
                 case ActionType.ClearJam:
                 case ActionType.Bolt:
                 case ActionType.FireMode:
@@ -374,10 +376,25 @@ namespace NightRunCharacterSkills
                 case ActionType.Watch:
                 case ActionType.Snipe:
                 case ActionType.Retaliate:
+                case ActionType.UseItem:
+                case ActionType.Eat:
+                case ActionType.Drink:
+                case ActionType.Ingest:
+                case ActionType.Pour:
+                case ActionType.FixArmor:
+                case ActionType.SetTrap:
+                case ActionType.TakeTrap:
                     return true;
                 default:
                     return false;
             }
+        }
+
+        // 投掷物里只有会造成伤害的爆炸物算攻击；垃圾/弹壳/烟雾/闪光等使用物品不破隐。
+        private static bool IsDamagingThrow(ItemKind item)
+        {
+            ThrowableDef def = Throwables.Of(item);
+            return def != null && def.Blasts;
         }
 
         private static bool IsShadowAttack(ActionType type)
@@ -395,14 +412,17 @@ namespace NightRunCharacterSkills
                 return false;
             if (!IsRealBattle(battle))
                 return false;
-            if (KeepsStealth(a.Type))
+            bool keeps = KeepsStealth(a.Type);
+            if (a.Type == ActionType.Throw)
+                keeps = !IsDamagingThrow(a.Item);
+            if (keeps)
                 return false;
 
             Unit actor = battle.ActorOf(a);
             if (actor == null || actor.Id != battle.Player.Id)
                 return false;
 
-            bool attack = IsShadowAttack(a.Type);
+            bool attack = IsShadowAttack(a.Type) || (a.Type == ActionType.Throw && !keeps);
             if (!_stealthActive && !(attack && _ambushReady))
                 return false;
 
