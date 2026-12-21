@@ -371,6 +371,7 @@ namespace NightRunCharacterSkills
                 case ActionType.Bolt:
                 case ActionType.FireMode:
                 case ActionType.SetPart:
+                case ActionType.Equip:
                 case ActionType.Guard:
                 case ActionType.Breathe:
                 case ActionType.Watch:
@@ -384,6 +385,7 @@ namespace NightRunCharacterSkills
                 case ActionType.FixArmor:
                 case ActionType.SetTrap:
                 case ActionType.TakeTrap:
+                case ActionType.Laser:
                     return true;
                 default:
                     return false;
