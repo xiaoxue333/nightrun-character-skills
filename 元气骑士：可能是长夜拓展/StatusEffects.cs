@@ -941,6 +941,7 @@ namespace NightRunCharacterSkills
             AlchemistSkills.Draw(layer, battle, originX, originY, cell);
             EngineerSkills.Draw(layer, battle, originX, originY, cell);
             VampireSkills.Draw(layer, battle, originX, originY, cell);
+            ElfSkills.Draw(layer, battle, originX, originY, cell);
             PaladinSkills.Draw(layer, battle, originX, originY, cell);
             if (battle != null)
             {

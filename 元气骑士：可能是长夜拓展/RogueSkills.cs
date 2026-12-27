@@ -326,7 +326,8 @@ namespace NightRunCharacterSkills
             }
 
             int left = ChargesRemaining(skill);
-            if (left == 0)
+            // 精灵「专注射击」没有存箭时也能进入瞄准（只保留 100% 命中），射箭时才消耗次数。
+            if (left == 0 && skill.Id != ElfSkills.SkillId)
             {
                 ModEntry.Log("次数已用尽：" + skill.Name + "。");
                 return false;
@@ -394,6 +395,11 @@ namespace NightRunCharacterSkills
                     break;
                 case "vampire_skill1":
                     ok = VampireSkills.TryActivate(battle, skill);
+                    deferred = true;
+                    break;
+                case "elf_skill1":
+                    // 瞄准状态是开/关切换，不扣次数也不进冷却；射箭时才消耗魔法箭与行动点。
+                    ok = ElfSkills.TryActivate(battle, skill);
                     deferred = true;
                     break;
                 default:
@@ -2519,6 +2525,10 @@ namespace NightRunCharacterSkills
             Battle battle = SkillRuntime.CurrentBattle;
             if (battle == null || battle.Player == null)
                 return true;
+
+            // 精灵「专注射击」：瞄准状态下点击格子直接射箭，点击敌人也优先射箭。
+            if (ElfSkills.TryHandleCellClick(battle, x, y, right))
+                return false;
 
             if (AlchemistSkills.AimPending)
             {

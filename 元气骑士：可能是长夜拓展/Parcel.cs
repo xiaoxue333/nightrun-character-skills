@@ -67,7 +67,7 @@ namespace NightRunCharacterSkills
 
     /// <summary>
     /// 快递员送达的快递：4×4 物资箱（基础价值 250），双击拆开后变为 8×8 容器，
-    /// 并从随机武器池生成一把武器放入箱内。贴图按现实日期轮换，万圣节当天为逐帧动画。
+    /// 正式池抽一把武器，合成测试池抽一整组材料。贴图按现实日期轮换，万圣节当天为逐帧动画。
     /// </summary>
     internal static class Parcel
     {
@@ -81,6 +81,17 @@ namespace NightRunCharacterSkills
         private const int ContainerWidth = 8;
         private const int ContainerHeight = 8;
         private const string OpenSoundKey = "fx_parcel_open";
+
+        // 合成测试期间每箱抽一组，发布前关闭测试池。
+        private static readonly bool FusionTestMode = false;
+        private static readonly string[][] FusionTestPool =
+        {
+            new[] { "nrcs_pistol_04", "nrcs_pistol_14" }, // 冰与火之鹰
+            new[] { "nrcs_pistol_17", "nrcs_pistol_08" }, // 等离子之鹰
+            new[] { "nrcs_pistol_01", "nrcs_pistol_01" }, // 双管手枪
+            new[] { WornPistol.ItemId, WornPistol.ItemId, WornPistol.ItemId, WornPistol.ItemId },
+            new[] { WornPistol.ItemId, WornPistol.ItemId, WornPistol.ItemId, "nrcs_pistol_10" }
+        };
 
         // 已确认通过、正式加入随机池的武器。
         private static readonly string[] WeaponPool =
@@ -196,7 +207,7 @@ namespace NightRunCharacterSkills
             item.SetContentWindow(container.Item1);
         }
 
-        // 双击打开的入口：在物品真正显示容器前完成拆包、换图和放入随机武器。
+        // 双击打开的入口：在物品真正显示容器前完成拆包、换图和放入武器。
         internal static void TryOpen(GameItem item)
         {
             if (item == null || item.identifier != ItemId || !item.IsGameItemType("SUPPLY_CRATE"))
@@ -210,16 +221,19 @@ namespace NightRunCharacterSkills
             item.RemoveGameItemType("WEAPON");
             item.EnableTag("IMPORTANT_TAG");
             item.SetValue(15);
-            item.shortDescription = "已经拆开的快递盒，里面装着一件武器。";
+            item.shortDescription = FusionTestMode
+                ? "已经拆开的快递盒，里面装着一组手枪合成材料。"
+                : "已经拆开的快递盒，里面装着一件武器。";
             ContainerHelper.InitContainerItem(inventory, item);
 
             FestivalTheme theme = FestivalHelper.GetTheme(DateTime.Now);
             ApplyOpenedSprite(item, theme);
 
-            // 手枪类测试批次已全部验收，从完整随机池抽取 1 把武器。
-            if (WeaponPool.Length > 0)
+            string[] weapons = FusionTestMode
+                ? FusionTestPool[UnityEngine.Random.Range(0, FusionTestPool.Length)]
+                : new[] { WeaponPool[UnityEngine.Random.Range(0, WeaponPool.Length)] };
+            foreach (string weaponId in weapons)
             {
-                string weaponId = WeaponPool[UnityEngine.Random.Range(0, WeaponPool.Length)];
                 GameItem weapon = ModHelper.SpawnItem(weaponId);
                 if (weapon != null)
                 {

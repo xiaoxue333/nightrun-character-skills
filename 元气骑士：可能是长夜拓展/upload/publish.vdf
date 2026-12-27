@@ -1,0 +1,39 @@
+"workshopitem"
+{
+	"appid"		"4348910"
+	"publishedfileid"		"3856645461"
+	"contentfolder"		"C:\steamcmd\nrcs_upload\nightrun_character_skills"
+	"previewfile"		"C:\steamcmd\nrcs_upload\preview.jpg"
+	"visibility"		"0"
+	"title"		"元气骑士：可能是长夜拓展"
+	"description"		"《深空当铺：长夜》角色主动技能扩展，已接入骑士、游侠、法师、刺客、炼金术士、工程师、吸血鬼七个角色，支持局内待机动画、角色切换、技能选择保存与原生外观换装。
+
+骑士：火力全开 / 全力攻击 / 混沌打击
+游侠：翻滚 / 居合斩 / 地堂刀
+法师：奥术闪电
+刺客：暗影之刃 / 影遁
+炼金术士：毒气炸弹 / 元素药剂 / 蜜汁饮剂
+工程师：工程炮台
+吸血鬼：蝙蝠突袭
+
+其余技能与角色待实装。
+
+[hr][/hr]
+[b]快递员 NPC 触发方式[/b]
+达成以下任一条件后，第二天起快递员每天都会插队来到客户队列首位，送来「快递」。各条件互不影响，可同时达成；节日期间快递员立绘与快递贴图自动轮换。
+
+· 周日交租时使用王尔德的一次性「房租宽恕」拒绝付租
+· 在补给站累计消费食品券点数达到 200
+· 开局拥有「哨兵崩溃综合征」，且隐藏损伤值首次达到 3
+· 治安局调查进度达到 50，且预计量刑为「监禁」或「处决」
+· 卡特尔阵营声望首次低于 -50
+
+[hr][/hr]
+[b]刺客 · 暗影之刃[/b]
+[img]https://gcore.jsdelivr.net/gh/xiaoxue333/nightrun-arts@main/demo_assassin.gif[/img]
+
+[hr][/hr]
+[b]法师 · 奥术闪电[/b]
+[img]https://gcore.jsdelivr.net/gh/xiaoxue333/nightrun-arts@main/demo_mage.gif[/img]"
+	"changenote"		"1.0.55：适配长夜前置 0.3.8，修复更新后模组无法启用的问题；补丁改为逐条挂载，长夜以后再更新只会跳过单条功能、不再整包失效；快递拆开后不再残留「武器」标签；移除「夜行首次倒下且未投保」这一快递触发条件（现为 5 种触发）；模组更名为「元气骑士：可能是长夜拓展」。"
+}

@@ -9,3 +9,31 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 本地凭据与环境文件
+.env
+.env.*
+!.env.example
+*.env
+*.credentials
+*.secret
+*.secrets
+*.pem
+*.key
+*.pfx
+*.p12
+.netrc
+_netrc
+.git-credentials
+id_rsa*
+id_ed25519*
+
+# 本地上传/登录脚本
+**/upload/run_upload.ps1
+**/upload/upload.ps1
+**/upload/*.local.ps1
+*.local.ps1
+
+# 本地客户端/工具状态
+.trae/
+.trae-cn/

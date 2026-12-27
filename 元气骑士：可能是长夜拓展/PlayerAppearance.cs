@@ -109,6 +109,14 @@ namespace NightRunCharacterSkills
                     return false;
                 }
 
+                // 精灵「专注射击」瞄准状态：待机立绘 + 手上的魔法弓。
+                if (character.Id == "elf" && ElfSkills.Aiming)
+                {
+                    ElfSkills.DrawAimLook(layer, px, py, ____cell, flip, character.PreviewKey);
+                    __result = true;
+                    return false;
+                }
+
                 // 通用待机：其余角色只要提供了 nrcs_idle_<id>_00..07，就在局内播放待机动画。
                 Sprite[] idleFrames = IdleFrames.Get(character.Id);
                 if (idleFrames != null && idleFrames[0] != null)

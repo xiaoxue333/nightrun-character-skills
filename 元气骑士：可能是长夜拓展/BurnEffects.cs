@@ -314,6 +314,7 @@ namespace NightRunCharacterSkills
                 AlchemistSkills.Poll(battle);
                 EngineerSkills.Poll(battle);
                 VampireSkills.Poll(battle);
+                ElfSkills.Poll();
                 StatusEffects.Draw(target, battle, _cachedOriginX, _cachedOriginY, _cachedCell);
                 DrawExplosions(target, _cachedOriginX, _cachedOriginY, _cachedCell);
                 RogueSkills.PollIdleRogue();
@@ -520,6 +521,16 @@ namespace NightRunCharacterSkills
                     __result = blocked;
                     PaladinSkills.OnAbsorb(dmg);
                     ModEntry.Log("能量护盾：完全吸收对自身的 " + dmg + " 点伤害。");
+                    return false;
+                }
+
+                // 精灵专注射击：瞄准期间藤蔓完全抵挡一次伤害，命中附加（掉甲/疼痛/眩晕/流血）一并跳过。
+                if (real && dmg > 0 && t == b.Player && ElfSkills.TryBlockDamage(t, dmg, "攻击"))
+                {
+                    object blocked = Activator.CreateInstance(_targetResultType);
+                    _struckField.SetValue(blocked, true);
+                    _toHpField.SetValue(blocked, 0);
+                    __result = blocked;
                     return false;
                 }
 

@@ -87,6 +87,7 @@ namespace NightRunCharacterSkills
             HoneyBrew.Reset();
             EngineerSkills.Reset();
             VampireSkills.Reset();
+            ElfSkills.Reset();
             PaladinSkills.Reset();
         }
 
@@ -240,6 +241,7 @@ namespace NightRunCharacterSkills
 
                 OnEnemyDowned();
                 AssassinSkills.OnEnemyKilled();
+                ElfSkills.OnEnemyKilled();
             }
             catch (Exception ex)
             {

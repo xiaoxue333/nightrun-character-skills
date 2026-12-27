@@ -323,6 +323,22 @@ namespace NightRunCharacterSkills
                 typeof(PaladinPainPatch).GetMethod("Prefix", PatchGuard.AnyMethod),
                 null, null);
 
+            // ElfSkills.cs
+            // YourOdds 有带 by/不带 by 两个重载，必须带显式参数类型，否则 GetMethod 会因歧义失败。
+            Apply("ElfAimOddsPatch@NightRun.Rules.Battle:YourOdds",
+                () => typeof(NightRun.Rules.Battle).GetMethod("YourOdds", PatchGuard.AnyMethod, null,
+                    new Type[] { typeof(NightRun.Rules.Unit), typeof(int), typeof(double), typeof(NightRun.Rules.Unit) }, null),
+                null,
+                typeof(ElfAimOddsPatch).GetMethod("Postfix", PatchGuard.AnyMethod), null);
+            Apply("ElfAimLockDoPatch@NightRun.BattleView:Do",
+                () => typeof(NightRun.BattleView).GetMethod("Do", PatchGuard.AnyMethod),
+                typeof(ElfAimLockDoPatch).GetMethod("Prefix", PatchGuard.AnyMethod),
+                null, null);
+            Apply("ElfAimLockApplyPatch@NightRun.Rules.Battle:Apply",
+                () => typeof(NightRun.Rules.Battle).GetMethod("Apply", PatchGuard.AnyMethod),
+                typeof(ElfAimLockApplyPatch).GetMethod("Prefix", PatchGuard.AnyMethod),
+                null, null);
+
             // AlchemistSkills.cs
             Apply("AlchemistMoveCellsPatch@NightRun.Rules.Battle:MoveCellsOf",
                 () => typeof(NightRun.Rules.Battle).GetMethod("MoveCellsOf", PatchGuard.AnyMethod),

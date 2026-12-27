@@ -1,34 +1,62 @@
-# 接手记录｜元气骑士：可能是长夜拓展｜2026-12-26
+# 接手记录｜元气骑士：可能是长夜拓展｜2026-12-27
 
 ## 当前进度
 
-本轮按要求遍历当前工程、对照长夜仓库与 Wiki 做只读检查。基线 **1.0.60**，ID `nightrun_character_skills`，工坊 [3856645461](https://steamcommunity.com/sharedfiles/filedetails/?id=3856645461)。[TODO.md](TODO.md#L13-L18) 记录本版已推送，ManifestID `8462991484477902608`；本轮没有重新发布，也未从工坊下载比对。
+本轮实装**精灵一技能「专注射击」**（1.0.64）、补上**藤蔓抵挡一次伤害 + 击杀刷新**（1.0.65），并两次修复实测发现的**瞄准状态先移动后攻击/冲锋**（1.0.66 按距离判断漏放、1.0.67 改为按动作类型整类拦）。并补全表现与操作（1.0.68 无箭不显弓、弓随悬停格旋转自瞄、红色瞄准线；1.0.69 修红线偏移、去掉取消自动补射、射箭不耗 AP）。并补手感（1.0.70 弓每帧跟指针转、瞄准半蹲冻结帧、藤蔓枯萎提示）。当前版本 **1.0.70**，工程源码、订阅目录、上传包三处 DLL 均为 `216C85C77DCE9F250DB835305992FCD4`，**尚未实机验证、未推送工坊**；线上工坊仍为 1.0.60（ManifestID `8462991484477902608`），工坊 [3856645461](https://steamcommunity.com/sharedfiles/filedetails/?id=3856645461)。
 
-工程根目录：`元气骑士：可能是长夜拓展/`，29 个顶层 C# 文件，约 1.4 万行。入口 [ModEntry.cs](元气骑士：可能是长夜拓展/ModEntry.cs#L12-L33)。
+工程根目录：`元气骑士：可能是长夜拓展/`，30 个顶层 C# 文件。入口 [ModEntry.cs](元气骑士：可能是长夜拓展/ModEntry.cs#L12-L33)。
 
-- [CharacterCatalog.cs](元气骑士：可能是长夜拓展/CharacterCatalog.cs#L77-L268)：12 个角色共 36 个技能位；8 个角色已有 15 项可用技能。骑士、游侠、炼金术士各 3 项，刺客 2 项，法师、工程师、吸血鬼、圣骑士各 1 项。精灵、狼人、牧师、德鲁伊目前为占位角色。选择与外观由角色窗口、PlayerPrefs 和 HUD 配合。
-- [SkillRuntime.cs](元气骑士：可能是长夜拓展/SkillRuntime.cs#L74-L198)：每战重置，0 AP 施放；玩家实际消耗与回合末补 1 AP 推进计时。击杀统一接 [downed](元气骑士：可能是长夜拓展/SkillRuntime.cs#L201-L269)，跳过预演，驱动持续延长与暗影之刃刷新。即时技能分派仍在 [RogueSkills.cs](元气骑士：可能是长夜拓展/RogueSkills.cs#L316-L399)。
-- [PatchRegistry.cs](元气骑士：可能是长夜拓展/PatchRegistry.cs#L340-L369)：69 条长夜补丁独立挂载、失败单独记录。仍依赖 NightRun 类型，不能去掉前置。新补丁继续逐条登记，不能改回属性直挂。公开接口优先，不整体改 AP、回放、伤害或 AI。
-- [Parcel.cs](元气骑士：可能是长夜拓展/Parcel.cs#L69-L125)：5 类解锁条件，快递 **4×4**，可拆，内部 **8×8**，随机池 26 把手枪，另有条件赠品。枪械合成有 4 种产物、5 组材料组合。
+- [ElfSkills.cs](元气骑士：可能是长夜拓展/ElfSkills.cs)：本轮新增。瞄准开关、选格射箭、逐帧箭矢飞行与爆炸、藤蔓/箭矢/绿环绘制、瞄准立绘叠弓；文件尾部 3 个补丁类（命中率、Do 拦移动、Apply 兜底拦移动）。
+- [CharacterCatalog.cs](元气骑士：可能是长夜拓展/CharacterCatalog.cs#L219-L230)：`elf_skill1` 填数值 `0,0,0,3,true,5`（0 AP、0 冷却、0 前置、3 充能、即时、每 5 AP 回 1）与描述。
+- [PatchRegistry.cs](元气骑士：可能是长夜拓展/PatchRegistry.cs#L326-L343)：新增 3 条登记，补丁总数 69→72。
+- [SkillRuntime.cs](元气骑士：可能是长夜拓展/SkillRuntime.cs#L88-L91)：`Enter` 调 `ElfSkills.Reset()`。
+- [RogueSkills.cs](元气骑士：可能是长夜拓展/RogueSkills.cs)：`TryActivate` 加 `elf_skill1` case；无箭放行次数检查；`RogueLandingClickPatch` 最前加精灵点击分支。
+- [BurnEffects.cs](元气骑士：可能是长夜拓展/BurnEffects.cs#L316)：`DrawStep` 调 `ElfSkills.Poll()`。
+- [StatusEffects.cs](元气骑士：可能是长夜拓展/StatusEffects.cs#L944)：`Draw` 调 `ElfSkills.Draw()`。
+- [PlayerAppearance.cs](元气骑士：可能是长夜拓展/PlayerAppearance.cs#L113-L118)：精灵瞄准时走 `DrawAimLook`。
+- [manifest.xml](元气骑士：可能是长夜拓展/manifest.xml)：1.0.64 + 精灵说明。
 
-## 已改文件
+## 定稿规则
 
-仅新增本交接文件。未修改源码、现有笔记、清单、订阅目录、上传包或 Git 暂存区。未重建、安装、提交或推送。
+- 0 AP；存储 3 支（进场满 3，每 5 AP 回 1 支；每战重置）。
+- 点按进入/退出瞄准，退出不进冷却；**瞄准期间不能移动**（藤蔓缠脚），可攻击、用物品、开枪。
+- 对未被掩体遮挡的敌人命中率 100%（有掩体走原判定）。
+- 点击未被掩体遮挡的格子或敌人：射魔法箭（消耗 1 支 + 1 AP），8 点基础伤害、25% 暴击（×2）。
+- 命中敌人或障碍物立即爆炸：3×3 内敌人各 4 点（= 8 的 50%，同混沌绿波口径；命中目标自身 8+4=12）。
+- 没有存箭时点击交回原版开枪（同样 100% 命中）。
+- 藤蔓存在期间可完全抵挡**一次**伤害（攻击、流血、环境都算一次，命中附加一并跳过）；被打掉后消失；**瞄准状态下击杀敌人立即刷新**。
+- 瞄准期间 `Move` / `Charge` / `Sprint` 整类拦下（不是按距离判断——`Charge.Cell` 是落脚点，容易漏），近战只能走原版 `Melee`，即自身周围 8 格；有枪时点远处敌人照常开枪。
+- 瞄准点跟随鼠标悬停格（反射 `BattleView._hoverX/_hoverY`）；弓 0.72 格，`Poll` 每帧 `ApplyBowRotation` 跟指针实时转；红线以角色中心与瞄准格中心的中点为锚；没有存箭时不显示弓。
+- 瞄准期间角色固定 `IdleFrames.Get("elf")[0]` 帧（不播 gif）并整体下移 0.10 格（半蹲）；藤蔓被打掉后头顶显示「藤蔓枯萎」1.2 秒。
+- **射箭不消耗 AP**，只扣 1 支存储；每 5 AP 恢复 1 支由其它动作推进。手动取消技能只退出，不自动射箭。
+- 落点只要求未被掩体遮挡，不再要求可走——点墙/箱子格会在该格撞障碍爆炸。
 
 ## 验证结果
 
-- 实际订阅长夜 0.3.8，与[上游提交 159ceaf](https://github.com/Eric-szh/nightrun/tree/159ceaf0596d1580f29c1316ffca5498a8b495ca)及 [API v6](https://nightrun-wiki.pages.dev/附属模组指南/版本和申请接口) 一致。另核对[原 Wiki](https://eric-szh.github.io/nightrun-wiki/)与[附属指南](https://nightrun-wiki.pages.dev/llms.txt)。
-- 工程 Release、订阅目录 `D:\SteamLibrary\steamapps\workshop\content\4348910\3856645461`、正式上传内容 `C:\steamcmd\nrcs_upload\nightrun_character_skills` 的 DLL MD5 均为 `7E12097D763205765E43B10273F5E45C`，清单三处相同。订阅和正式上传的贴图、声音逐文件比较无差异。以 [publish.vdf](file:///C:/steamcmd/nrcs_upload/publish.vdf) 为发布入口；工程内旧 [manifest.xml](元气骑士：可能是长夜拓展/upload/nightrun_character_skills/manifest.xml#L6) 为 1.0.57，勿混用。
-- 对现有订阅 DLL 跑两项 Cecil 成员访问检查，NightRun 和 Assembly-CSharp 均 `TOTAL 0`；读取 IL 确认 69 条登记、快递占格 4、容器宽高 8、存在 TryOpen。非本轮进游戏实测，不证明所有补丁均已挂载或技能无误。
-- [公开留痕仓库](https://github.com/xiaoxue333/nightrun-character-skills) main 为 `34fa610`，对应旧工程清单 0.9.99。本地 HEAD `ae3784a` 领先一个提交，但新目录 29 个 C# 文件均为 `??`，旧工程项目文件显示删除。工坊有成品不等于 Git 有当前源码；不要执行清理或批量暂存整个工作区。
+- Release 构建 0 警告 0 错误；NightRun / Assembly-CSharp 两项 Cecil 均 `TOTAL 0`。
+- 动画与特效素材已进工程 `Textures/Items`、订阅目录与上传包：`nrcs_elf_bow.png`（96×72）、`nrcs_elf_arrow.png`（72×24）、`nrcs_elf_vine.png`（80×28）。
+- 尚未实机验证。
 
-## 下一步清单（建议，不代表已获准修改）
+## 下一步清单
 
-1. **先保留当前源码基线**。确认跟踪范围，区分目录改名、源码改动、素材和旧上传包。仅在用户明确要求时提交或推送。
-2. **首个独立修复建议：合成失败不吞材料**。[GunFusion.cs](元气骑士：可能是长夜拓展/GunFusion.cs#L140-L209) 下一帧先 Destroy 材料，再 SpawnItem 和入库；生成失败或全满时只记录日志，无回退。处理时保留材料原状态和位置，考虑移走材料后才腾出的空间，成功后再最终消耗。验证正常合成、只有腾位后可放、全满、生成失败、重复拖放，检查不丢不复制。拆包也有先摘标签再生成的同类风险，另案处理。
-3. **独立验证护盾预演隔离**。[PaladinSkills.cs](元气骑士：可能是长夜拓展/PaladinSkills.cs#L141-L165) 只按 ID 判断，非攻击 [LoseHp 前缀](元气骑士：可能是长夜拓展/PaladinSkills.cs#L276-L287) 会写真实累计。上游 [Battle.cs](https://github.com/Eric-szh/nightrun/blob/159ceaf0596d1580f29c1316ffca5498a8b495ca/src/NightRun.Rules/Battle.cs#L508-L509) 克隆保留玩家 ID，[ModMoments.cs](https://github.com/Eric-szh/nightrun/blob/159ceaf0596d1580f29c1316ffca5498a8b495ca/src/NightRun.Rules/ModMoments.cs#L498-L506) 试跑 lose_hp 仍调用 Battle.LoseHp。区分模拟免伤与真实记账，验证反复悬停不升级、真受伤只记一次。另检查 [BurnEffects.cs](元气骑士：可能是长夜拓展/BurnEffects.cs#L494-L550) 在判 real 之前写 LastBattle。尚未在游戏复现。
-4. **减少内部联系**：[官方示例](https://github.com/Eric-szh/nightrun/blob/159ceaf0596d1580f29c1316ffca5498a8b495ca/sample_mod/Examples/QueryExamples.cs)与[查询和消息](https://nightrun-wiki.pages.dev/附属模组指南/查询和消息)支持 Init 订阅 `nightrun:arrived` 重置护盾累计，替代 `_trip` 反射；离开时区分 `stale` 和 `departed`。验证同趟换房保留、新夜行清零、中途读档。新分身可先评估 [register_ally、place、take_back](https://nightrun-wiki.pages.dev/附属模组指南/友方)。
-5. **性能与规则**：[BurnEffects.cs](元气骑士：可能是长夜拓展/BurnEffects.cs#L290-L371) 逐帧销毁特效层子对象后重画。先测多圈、炮台、护盾的对象分配和帧耗，再考虑复用。`ExtendActive` 只排除可中止技能，故护盾和影遁也有击杀 +1 AP；是否保留需确认，不按错误擅改。护盾结束日志打印基础冷却而非实际冷却。
-6. **校正文案**：主 [manifest.xml](元气骑士：可能是长夜拓展/manifest.xml#L7) 仍写快递 3×3 不可拆及部分角色待实装；[项目速查.md](项目速查.md#L136) 写 2×2；[开发笔记.md](开发笔记.md#L19-L26)、[TODO.md](TODO.md#L13-L17) 有旧版信息。只更新当前概览，保留历史记录。占位技能卡目前仍能选择；技能说明按约定控制在约 80 字、两行内。
+1. **实机验证 1.0.70**（必须完全重启游戏）：进入战斗选精灵一技能 →
+   - 点技能：脚底出现藤蔓、立绘叠弓、日志「进入瞄准状态」；点技能再次退出且不进冷却。
+   - 瞄准中尝试移动：应被拒绝并提示「藤蔓缠住双脚」。
+   - 点远处未被遮挡的格子：射箭、扣 1 支 + 1 AP，箭沿直线飞行，命中敌人/障碍爆炸并出现绿色扩散环；3×3 内敌人各掉 4 点，命中目标 8+4。
+   - 无掩体敌人命中率显示 100%；有掩体敌人维持原命中。
+   - 存 3 支耗尽后点击敌人交回原版开枪；每消耗 5 AP 恢复 1 支。
+   - 左向射箭时箭与弓镜像不翻转、不偏移。
+   - 藤蔓挡伤：瞄准中挨一次攻击 → 0 伤害且藤蔓消失；再挨一次正常掉血；流血跳伤也会被藤蔓顶掉一次。
+   - 瞄准中击杀敌人 → 藤蔓重新出现，可再挡一次。
+   - 手中只有近战、无存箭时点远处敌人：日志「无法冲锋或冲刺」，角色**原地不动**、不会先贴近再砍；换成枪后点远处敌人能正常开枪；贴脸敌人仍可近战。
+   - 鼠标在场上移动：弓与红线始终指向悬停格；箭应飞到你点的那一格就爆，不会越过它继续飞。
+   - 存箭为 0 时：角色身上不再出现弓。
+   - 红线两端应正好落在角色中心与瞄准格中心，不再偏移半段。
+   - 鼠标移动时弓应实时跟着转（不是射完才转）；瞄准时角色位置略微下沉且不再播放待机动画。
+   - 藤蔓被一次攻击/流血打掉后，头顶出现「藤蔓枯萎」。
+   - 射箭不扣 AP（HUD 行动点不动），只扣存储；点技能取消时不应自动射箭。
+2. 实机通过后再决定是否推送工坊（`publish.vdf` changenote 写「精灵：专注射击」）。
+3. 可选微调：藤蔓/弓的尺寸与位置、箭速（当前 16 格/秒）、绿环半径。
+4. 精灵二技能「箭雨」、三技能「守护精灵」待用户设定。
 
-下次会话只做一个可独立验证的子任务。若改代码，先读对应实现，再按[项目速查.md](项目速查.md#L162-L175) 构建、用真实依赖做两项 Cecil 检查、同步订阅与正式上传包、核对哈希。不要用重建产物覆盖已验证版本后直接发布。
+改代码先读现有实现，再按 [项目速查.md](项目速查.md#L158-L185) 构建、两项 Cecil 检查、同步订阅与上传包、核对哈希；游戏关闭后再覆盖 DLL，不要用重建产物覆盖已验证版本后发布。

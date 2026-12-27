@@ -209,7 +209,7 @@ namespace NightRunCharacterSkills
                 new Color(0.95f, 0.85f, 0.4f),
                 new ActiveSkillDefinition(
                     "paladin_skill1", "能量护盾",
-                    "不消耗行动点。展开 2×2 能量护盾跟随自身移动，持续 4 行动点；期间自身免疫任何伤害与新施加的负面效果（中毒/灼烧/感电/流血/减速/眩晕等），不清理已有负面。结束后进入 10 行动点冷却。护盾吸收的伤害会累积升级：首级需 10 点，此后每级需求 +10（累计 10/30/60/100…），每级使本技能冷却 -5%，最多 10 级 -50%。",
+                    "不耗行动点。展开 2×2 护盾跟随自身，持续 4 行动点，期间免疫伤害与新负面效果，结束冷却 10 行动点。护盾吸收伤害可升级，每级少 5% 冷却，最多 10 级。",
                     "nrcs_skill_paladin_skill1", 4, 10, 0, 0, false),
                 new ActiveSkillDefinition("paladin_skill2", "爆裂飞盾", "占位技能，机制尚未设定。", "nrcs_skill_paladin_skill2"),
                 new ActiveSkillDefinition("paladin_skill3", "神化", "占位技能，机制尚未设定。", "nrcs_skill_paladin_skill3"))
@@ -220,9 +220,12 @@ namespace NightRunCharacterSkills
                 "elf",
                 "精灵",
                 "精灵",
-                "占位角色，技能机制尚未设定。一技能「专注射击」、二技能「箭雨」、三技能「守护精灵」。",
+                "以魔法弓守望森林的精灵。一技能「专注射击」已实装，其余技能待实装。",
                 new Color(0.4f, 0.85f, 0.55f),
-                new ActiveSkillDefinition("elf_skill1", "专注射击", "占位技能，机制尚未设定。", "nrcs_skill_elf_skill1"),
+                new ActiveSkillDefinition(
+                    "elf_skill1", "专注射击",
+                    "不耗行动点。点按进入瞄准：藤蔓缠脚不能移动、可抵挡一次伤害，对无掩体敌人命中 100%，点格射魔法箭（8 伤、25% 暴击，命中爆 3×3 绿波各 4 伤），击杀立即刷新藤蔓。存 3 支每 5 行动点回 1 支，再点退出。",
+                    "nrcs_skill_elf_skill1", 0, 0, 0, 3, true, 5),
                 new ActiveSkillDefinition("elf_skill2", "箭雨", "占位技能，机制尚未设定。", "nrcs_skill_elf_skill2"),
                 new ActiveSkillDefinition("elf_skill3", "守护精灵", "占位技能，机制尚未设定。", "nrcs_skill_elf_skill3"))
             {

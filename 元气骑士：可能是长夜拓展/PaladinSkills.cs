@@ -278,7 +278,15 @@ namespace NightRunCharacterSkills
     {
         private static void Prefix(Unit t, ref int n)
         {
-            if (n <= 0 || !PaladinSkills.Protects(t))
+            if (n <= 0)
+                return;
+            // 精灵专注射击：瞄准期间藤蔓把一次非攻击掉血（流血跳伤/环境）完全挡掉。
+            if (ElfSkills.TryBlockDamage(t, n, "流血/环境"))
+            {
+                n = 0;
+                return;
+            }
+            if (!PaladinSkills.Protects(t))
                 return;
             PaladinSkills.OnAbsorb(n);
             ModEntry.Log("能量护盾：吸收 " + n + " 点伤害。");

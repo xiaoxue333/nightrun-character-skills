@@ -134,7 +134,7 @@ namespace NightRunCharacterSkills
 
         private static GameItem _pendingSource;
         private static GameItem _pendingTarget;
-        // 已安排合成、等待下一帧销毁的材料：防止框选拖动时同一次松手重复触发。
+        // 预留材料至下一帧结算，防止框选拖动时同一次松手重复触发。
         private static readonly HashSet<GameItem> Reserved = new HashSet<GameItem>();
 
         private static void OnTarget(GameItem source, GameItem target)
@@ -161,7 +161,7 @@ namespace NightRunCharacterSkills
             GameInventory home = target.parentInventory;
             _pendingSource = source;
             _pendingTarget = target;
-            // 拖拽处理器松手后还会操作被拖动的物品，销毁推迟到下一帧。
+            // 等原版拖拽处理器结束后再临时移出材料，避免松手时被当作无主物品销毁。
             LetterboxManager.RunNextUpdate(() => Execute(recipe, victims, home));
         }
 
@@ -171,31 +171,17 @@ namespace NightRunCharacterSkills
             _pendingTarget = null;
             try
             {
-                for (int i = 0; i < victims.Count; i++)
+                if (!TryPlaceResult(recipe.OutputId, victims, home))
                 {
-                    if (victims[i] != null)
-                        victims[i].Destroy();
+                    ModEntry.Log("合成失败：所有容器都放不下 " + recipe.OutputId + "。");
+                    SplashTextManager.Instance.DisplayFloatText("合成失败：空间不足");
+                    return;
                 }
 
-                GameItem result = ModHelper.SpawnItem(recipe.OutputId);
-                if (result == null)
-                {
-                    ModEntry.Log("合成失败：无法生成 " + recipe.OutputId + "。");
-                    return;
-                }
-                // 原版把电池/电流转换器放进机器时的音效。
-                AudioManager.Instance.Play3("battery_insert");
-                if (home != null)
-                    GraphUtils.TryAcceptAll(home, result);
-                if (result.parentInventory == null)
-                    GraphUtils.EmporiumTryAdd(home, result);
-                if (result.parentInventory == null)
-                {
-                    ModEntry.Log("合成：" + recipe.OutputId + " 已生成，但所有容器都放不下。");
-                    return;
-                }
-                result.Validate();
+                foreach (GameItem item in victims)
+                    item.Destroy();
                 ModEntry.Log("合成：" + recipe.OutputId + "（消耗 " + victims.Count + " 件材料）");
+                AudioManager.Instance.Play3("battery_insert");
             }
             catch (Exception ex)
             {
@@ -203,8 +189,81 @@ namespace NightRunCharacterSkills
             }
             finally
             {
-                for (int i = 0; i < victims.Count; i++)
-                    Reserved.Remove(victims[i]);
+                foreach (GameItem item in victims)
+                    Reserved.Remove(item);
+            }
+        }
+
+        private static bool TryPlaceResult(string outputId, List<GameItem> victims, GameInventory home)
+        {
+            var slots = new SlotMarker[victims.Count];
+            for (int i = 0; i < victims.Count; i++)
+            {
+                GameItem item = victims[i];
+                SlotMarker slot = item.GetIncompleteSlotInInventory();
+                if (slot == null || slot.index < 0 || (item is GameItemElement element && element.IsDestroyed()))
+                    throw new InvalidOperationException("合成材料已不在原容器中：" + item.identifier);
+                // 原槽位引用的是物品当前形状，单独保存坐标、旋转和镜像。
+                slot.itemGridShape = slot.itemGridShape.Clone();
+                slots[i] = slot;
+            }
+
+            GameItem result = ModHelper.SpawnItem(outputId);
+            if (result == null)
+                throw new InvalidOperationException("无法生成合成品：" + outputId);
+
+            bool placed = false;
+            try
+            {
+                foreach (SlotMarker slot in slots)
+                {
+                    if (!slot.inventory.Expel(slot.item))
+                        throw new InvalidOperationException("无法移出合成材料：" + slot.item.identifier);
+                }
+
+                GraphUtils.TryAcceptAll(home, result);
+                if (result.parentInventory == null)
+                    GraphUtils.EmporiumTryAdd(home, result);
+                if (result.parentInventory == null)
+                    return false;
+
+                result.Validate();
+                placed = true;
+                return true;
+            }
+            finally
+            {
+                if (!placed)
+                    Rollback(result, slots);
+            }
+        }
+
+        private static void Rollback(GameItem result, SlotMarker[] slots)
+        {
+            // 原版溢出链耗尽时已销毁成品；入库中途异常则由这里清理。
+            try
+            {
+                if (!(result is GameItemElement element && element.IsDestroyed()))
+                    result.Destroy();
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Log("清理未完成的合成品出错：" + ex);
+            }
+
+            foreach (SlotMarker slot in slots)
+            {
+                if (slot.item.parentInventory != null)
+                    continue;
+                try
+                {
+                    if (slot.AcceptUnchecked() == 0)
+                        ModEntry.Log("合成材料未能放回原位：" + slot.item.identifier);
+                }
+                catch (Exception ex)
+                {
+                    ModEntry.Log("放回合成材料出错：" + slot.item.identifier + "，" + ex);
+                }
             }
         }
 
